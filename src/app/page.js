@@ -391,9 +391,9 @@ function ChapterNav({ sections, activeSection, statsBySection, onJump }) {
             <button key={sec} onClick={() => onJump(sec)} style={{
               whiteSpace: 'nowrap', padding: '5px 10px', borderRadius: 20, fontSize: '0.74rem',
               fontWeight: isActive ? 700 : 500, flexShrink: 0,
-              background: isActive ? 'var(--accent)' : 'var(--bg3)',
-              color: isActive ? '#fff' : 'var(--text2)',
-              border: `1px solid ${isActive ? 'var(--accent)' : 'var(--border)'}`
+              background: isActive ? 'var(--btn-primary)' : 'var(--bg3)',
+              color: isActive ? 'var(--btn-primary-text)' : 'var(--text2)',
+              border: `1.5px solid ${isActive ? 'var(--btn-primary)' : 'var(--border)'}`
             }}>
               {idx + 1}. {sec.length > 18 ? sec.slice(0, 17) + '…' : sec} <span style={{ opacity: 0.78 }}>{st.done}/{st.total}</span>
             </button>
@@ -474,8 +474,8 @@ function AttemptsModal({ test, onClose, onReview }) {
                     </div>
                   </div>
                   <button onClick={() => onReview(attempt)} style={{
-                    background: 'var(--accent)', borderRadius: 8, padding: '7px 14px',
-                    color: '#fff', fontWeight: 700, fontSize: '0.78rem', flexShrink: 0
+                    background: 'var(--btn-primary)', borderRadius: 8, padding: '7px 14px',
+                    color: 'var(--btn-primary-text)', fontWeight: 700, fontSize: '0.78rem', flexShrink: 0
                   }}>Review</button>
                 </div>
               );
@@ -797,8 +797,8 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
                   return (
                     <button key={m.id} onClick={() => setLaunchMode(m.id)} style={{
                       textAlign: 'left', padding: '14px 16px', borderRadius: 10,
-                      background: active ? '#3b82f622' : 'var(--bg3)',
-                      border: `2px solid ${active ? 'var(--accent)' : 'var(--border)'}`,
+                      background: active ? 'var(--bg4)' : 'var(--bg3)',
+                      border: `1.5px solid ${active ? 'var(--text)' : 'var(--border)'}`,
                       color: 'var(--text)'
                     }}>
                       <div style={{ fontWeight: 700, fontSize: '0.92rem', color: active ? 'var(--accent2)' : 'var(--text)' }}>{m.title}</div>
@@ -836,7 +836,7 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
 
           {/* Timer setting (Exam Mode only) */}
           {launchMode === 'exam' && (
-            <div style={{ background: 'var(--bg2)', border: '1px solid var(--accent)44', borderRadius: 12, padding: 20, marginBottom: 18 }}>
+            <div style={{ background: 'var(--bg2)', border: '1.5px solid var(--border2)', borderRadius: 12, padding: 20, marginBottom: 18 }}>
               <div style={{ fontWeight: 600, marginBottom: 12, color: 'var(--text)' }}>Set Test Duration</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
                 <input
@@ -1173,8 +1173,8 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
               }}>{currentQ.type === 'integer' ? 'Numerical Type' : 'Single Correct'}</div>
               {currentQ.tag && (
                 <div style={{
-                  fontSize: '0.72rem', color: 'var(--accent2)',
-                  background: '#3b82f618', border: '1px solid #3b82f633',
+                  fontSize: '0.72rem', color: 'var(--text2)',
+                  background: 'var(--bg3)', border: '1px solid var(--border2)',
                   borderRadius: 6, padding: '3px 8px'
                 }}>{currentQ.tag}</div>
               )}
@@ -1535,14 +1535,14 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
             {!reviewMode && (
               <button onClick={onRetry} style={{
                 padding: '10px 22px', borderRadius: 10, fontWeight: 600,
-                background: 'var(--accent)', color: '#fff', fontSize: '0.88rem'
+                background: 'var(--btn-primary)', color: 'var(--btn-primary-text)', fontSize: '0.88rem'
               }}>Retry Test</button>
             )}
             <button onClick={onHome} style={{
               padding: '10px 22px', borderRadius: 10, fontWeight: 600,
-              background: reviewMode ? 'var(--accent)' : 'var(--bg4)',
+              background: reviewMode ? 'var(--btn-primary)' : 'var(--bg4)',
               border: reviewMode ? 'none' : '1px solid var(--border2)',
-              color: reviewMode ? '#fff' : 'var(--text2)', fontSize: '0.88rem'
+              color: reviewMode ? 'var(--btn-primary-text)' : 'var(--text2)', fontSize: '0.88rem'
             }}>Back to Home</button>
           </div>
         </div>
@@ -1582,9 +1582,9 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
             {['All', 'Correct', 'Wrong', 'Skipped'].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)} style={{
                 padding: '6px 12px', borderRadius: 6, fontSize: '0.76rem', fontWeight: 600,
-                background: statusFilter === s ? 'var(--accent)' : 'var(--bg3)',
-                color: statusFilter === s ? '#fff' : 'var(--text2)',
-                border: '1px solid var(--border)'
+                background: statusFilter === s ? 'var(--btn-primary)' : 'var(--bg3)',
+                color: statusFilter === s ? 'var(--btn-primary-text)' : 'var(--text2)',
+                border: `1px solid ${statusFilter === s ? 'var(--btn-primary)' : 'var(--border)'}`
               }}>{s}</button>
             ))}
             {sections.length > 1 && (
@@ -1854,8 +1854,8 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
               </div>
               {currentQ.tag && (
                 <div style={{
-                  fontSize: '0.72rem', color: 'var(--accent2)',
-                  background: '#3b82f618', border: '1px solid #3b82f633',
+                  fontSize: '0.72rem', color: 'var(--text2)',
+                  background: 'var(--bg3)', border: '1px solid var(--border2)',
                   borderRadius: 6, padding: '3px 8px'
                 }}>{currentQ.tag}</div>
               )}
@@ -2018,8 +2018,8 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
                 opacity: currentIdx === 0 ? 0.5 : 1
               }}>← Previous</button>
               <button onClick={() => goTo(currentIdx + 1)} disabled={currentIdx === qs.length - 1} style={{
-                background: 'var(--accent)', borderRadius: 8, padding: '10px 22px',
-                color: '#fff', fontWeight: 700, fontSize: '0.85rem',
+                background: 'var(--btn-primary)', borderRadius: 8, padding: '10px 22px',
+                color: 'var(--btn-primary-text)', fontWeight: 700, fontSize: '0.85rem',
                 opacity: currentIdx === qs.length - 1 ? 0.5 : 1
               }}>Next →</button>
             </div>
