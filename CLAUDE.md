@@ -37,7 +37,12 @@ src/
     layout.js        ← Minimal root layout, no providers
     globals.css      ← Near-empty, real styles are in globalCSS inside page.js
   data/
-    questions.js     ← All test/question data. The ONLY data layer.
+    questions.js             ← Central test registry (imports sibling modules)
+    top500_chemistry.js      ← Chemistry Top 500 PYQs (550Q, 24 chapters)
+    top500_mathematics.js    ← Mathematics Top 500 PYQs (550Q, 29 chapters)
+scripts/
+  extract_pdf_assets.py      ← Reusable PyMuPDF + Pillow PDF extraction script
+QUESTION_ADDITION_GUIDE.md   ← Step-by-step guide for adding future PDFs/questions
 next.config.js       ← Static export config, do not change output mode
 package.json
 CLAUDE.md            ← (this file)
@@ -76,7 +81,7 @@ For learning, not testing:
 
 ## Data Layer — `src/data/questions.js`
 
-This is the only place test content lives. Every test is an object in the `tests` array.
+`src/data/questions.js` is the central registry exporting `tests`, `getTestsBySubject`, and `getTestById`. Large question banks (>100 questions) live in sibling modules (`top500_chemistry.js`, `top500_mathematics.js`) and are imported here. See [QUESTION_ADDITION_GUIDE.md](QUESTION_ADDITION_GUIDE.md) for the full ingestion workflow and schema.
 
 ### Test object shape
 
@@ -124,13 +129,11 @@ This is the only place test content lives. Every test is an object in the `tests
 }
 ```
 
-### Rules for adding questions
-
-- Physics: Q1–Q20 MCQ, Q21–Q25 integer
-- Chemistry: Q26–Q45 MCQ, Q46–Q50 integer  
-- Mathematics: Q51–Q70 MCQ, Q71–Q75 integer
-- Integer type questions have **no negative marking** — handle this in the evaluation engine
-- `correctAnswer` for MCQ is **1-indexed** (1, 2, 3, or 4), not 0-indexed
+### Evaluation Rules
+- MCQ correct → `+4`, MCQ wrong → `−1`, skipped → `0`
+- Numerical / Integer questions accept **negative numbers and decimals** (no `0–999` cap), compare with float tolerance `1e-6`, and have **no negative marking** (wrong numerical answers are tracked separately as `wrong_int`, not lumped into `skipped`)
+- `correctAnswer` for MCQ is **1-indexed** (`1`, `2`, `3`, or `4`), not 0-indexed
+- Empty `solutionImage: ""` hides the solution image area completely (only showing the correct answer key)
 
 ### localStorage key pattern
 
@@ -321,7 +324,8 @@ Deployment: push to GitHub, connect to Vercel. Zero config needed — `output: '
 |---|---|
 | Single `page.js` file | Fast iteration, no import overhead, everything visible at once |
 | Inline styles throughout | Avoids build-time CSS tooling, works with static export cleanly |
-| No math rendering library (KaTeX etc.) | Questions use unicode/ASCII math; avoids bundle size cost |
-| localStorage only | No backend required; works offline; easy to reset |
-| `correctAnswer` is 1-indexed | Matches human-readable option labeling (A=1, B=2, C=3, D=4) |
-| Integer questions skip negative marking | Matches official JEE Main rules exactly |
+| KaTeX math rendering (CDN) | Loaded via `layout.js` (`katex@0.16.9`); zero npm bundle bloat; `LatexText` listens for `katex-ready` event |
+| Modular data files under `src/data/` | Keeps `questions.js` readable while preserving single-file `page.js` |
+| Inverted white-on-transparent PNGs | Crisp in dark mode; `.light .q-image-invert` flips via `filter: invert(1)` for light mode |
+| `correctAnswer` is 1-indexed | Matches human-readable option labeling (A/1=1, B/2=2, C/3=3, D/4=4) |
+| Numerical questions skip negative marking | Matches official JEE Main rules; accepts decimals & negative values |

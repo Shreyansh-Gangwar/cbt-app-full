@@ -1,0 +1,22 @@
+{
+  "chemistry": {
+    "total": 550,
+    "mcq": 417,
+    "integer": 133,
+    "with_embedded_images": 179,
+    "with_drawings": 42,
+    "with_rendered_png": 550,
+    "with_svg": 0,
+    "total_png_bytes": 18606480
+  },
+  "mathematics": {
+    "total": 550,
+    "mcq": 412,
+    "integer": 138,
+    "with_embedded_images": 0,
+    "with_drawings": 354,
+    "with_rendered_png": 550,
+    "with_svg": 1,
+    "total_png_bytes": 10304729
+  }
+}

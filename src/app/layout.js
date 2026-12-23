@@ -1,6 +1,6 @@
 export const metadata = {
   title: 'JEE CBT — Lakshya JEE 2026',
-  description: 'Computer Based Test platform for JEE Main preparation',
+  description: 'Computer Based Test & PYQ Practice platform for JEE Main preparation',
 }
 
 export default function RootLayout({ children }) {
@@ -13,17 +13,17 @@ export default function RootLayout({ children }) {
           defer
           src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
           dangerouslySetInnerHTML={{
-            __html: `document.addEventListener('DOMContentLoaded', function() {
-              if (window.renderMathInElement) {
-                renderMathInElement(document.body, {
-                  delimiters: [
-                    { left: '$$', right: '$$', display: true  },
-                    { left: '$',  right: '$',  display: false }
-                  ],
-                  throwOnError: false
-                });
+            __html: `
+              function __notifyKatex() {
+                window.__katexReady = true;
+                window.dispatchEvent(new Event('katex-ready'));
               }
-            });`,
+              if (window.katex && window.renderMathInElement) {
+                __notifyKatex();
+              } else {
+                window.addEventListener('load', __notifyKatex);
+              }
+            `,
           }}
         />
       </head>

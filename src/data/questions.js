@@ -22,6 +22,9 @@
 //  The full question (text + options) lives inside the question image.
 // ─────────────────────────────────────────────────────────────
 
+import { top500Chemistry } from './top500_chemistry.js';
+import { top500Mathematics } from './top500_mathematics.js';
+
 export const tests = [
   // ───────────────────────────────────────────────────────────
   //  EXAM MODE TEST
@@ -1121,6 +1124,8 @@ export const tests = [
     ]
   },
 
+  top500Chemistry,
+  top500Mathematics,
 ];
 
 // ── Helpers ────────────────────────────────────────────────────
