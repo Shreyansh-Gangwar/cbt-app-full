@@ -1,0 +1,154 @@
+{
+  "source_pdf": "ques.pdf",
+  "total_questions": 406,
+  "chapters": 24,
+  "special_answers": 3,
+  "total_png_bytes": 25693798,
+  "total_png_mb": 25.69,
+  "chapter_breakdown": [
+    {
+      "chapter": "Units Dimensions Errors & Vectors",
+      "count": 14,
+      "start_page": 3,
+      "answer_page": 4
+    },
+    {
+      "chapter": "Kinematics",
+      "count": 22,
+      "start_page": 5,
+      "answer_page": 7
+    },
+    {
+      "chapter": "Laws of Motion",
+      "count": 9,
+      "start_page": 8,
+      "answer_page": 9
+    },
+    {
+      "chapter": "Work Energy Power",
+      "count": 8,
+      "start_page": 10,
+      "answer_page": 11
+    },
+    {
+      "chapter": "COM & Collision",
+      "count": 13,
+      "start_page": 12,
+      "answer_page": 14
+    },
+    {
+      "chapter": "Rotational Motion",
+      "count": 28,
+      "start_page": 15,
+      "answer_page": 18
+    },
+    {
+      "chapter": "Gravitation",
+      "count": 15,
+      "start_page": 19,
+      "answer_page": 21
+    },
+    {
+      "chapter": "Properties of Solids",
+      "count": 6,
+      "start_page": 22,
+      "answer_page": 23
+    },
+    {
+      "chapter": "Fluid Mechanics",
+      "count": 12,
+      "start_page": 24,
+      "answer_page": 25
+    },
+    {
+      "chapter": "SHM",
+      "count": 13,
+      "start_page": 26,
+      "answer_page": 28
+    },
+    {
+      "chapter": "Thermal Properties & Heat Transfer",
+      "count": 16,
+      "start_page": 29,
+      "answer_page": 31
+    },
+    {
+      "chapter": "Thermodynamics & KTG",
+      "count": 30,
+      "start_page": 32,
+      "answer_page": 35
+    },
+    {
+      "chapter": "Wave Motion",
+      "count": 14,
+      "start_page": 36,
+      "answer_page": 38
+    },
+    {
+      "chapter": "Electrostatics",
+      "count": 24,
+      "start_page": 39,
+      "answer_page": 42
+    },
+    {
+      "chapter": "Capacitors",
+      "count": 17,
+      "start_page": 43,
+      "answer_page": 45
+    },
+    {
+      "chapter": "Current Electricity",
+      "count": 41,
+      "start_page": 46,
+      "answer_page": 50
+    },
+    {
+      "chapter": "Moving Charges & MEC",
+      "count": 24,
+      "start_page": 51,
+      "answer_page": 54
+    },
+    {
+      "chapter": "EMI",
+      "count": 12,
+      "start_page": 55,
+      "answer_page": 56
+    },
+    {
+      "chapter": "AC",
+      "count": 6,
+      "start_page": 57,
+      "answer_page": 58
+    },
+    {
+      "chapter": "Wave Optics",
+      "count": 11,
+      "start_page": 59,
+      "answer_page": 60
+    },
+    {
+      "chapter": "EM Waves",
+      "count": 13,
+      "start_page": 61,
+      "answer_page": 62
+    },
+    {
+      "chapter": "Ray Optics",
+      "count": 23,
+      "start_page": 63,
+      "answer_page": 66
+    },
+    {
+      "chapter": "Semiconductors",
+      "count": 11,
+      "start_page": 67,
+      "answer_page": 69
+    },
+    {
+      "chapter": "Modern Physics",
+      "count": 24,
+      "start_page": 70,
+      "answer_page": 72
+    }
+  ]
+}

@@ -24,6 +24,7 @@
 
 import { top500Chemistry } from './top500_chemistry.js';
 import { top500Mathematics } from './top500_mathematics.js';
+import { pyqPhysics2019 } from './pyq_physics_2019.js';
 
 export const tests = [
   // ───────────────────────────────────────────────────────────
@@ -1126,6 +1127,7 @@ export const tests = [
 
   top500Chemistry,
   top500Mathematics,
+  pyqPhysics2019,
 ];
 
 // ── Helpers ────────────────────────────────────────────────────
