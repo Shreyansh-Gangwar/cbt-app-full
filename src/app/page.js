@@ -1677,7 +1677,7 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
 // ═══════════════════════════════════════════════════════════════
 //  SCREEN: PRACTICE MODE (with interactive check + persistence)
 // ═══════════════════════════════════════════════════════════════
-function PracticeScreen({ test, dark, setDark, onBack }) {
+function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
   const qs = test.questions;
   const sections = useMemo(
     () => test.subjects && test.subjects.length ? test.subjects : [...new Set(qs.map(q => q.section))],
@@ -1691,11 +1691,12 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
   });
   const [attempted, setAttempted] = useState(() => new Set(saved?.attempted || []));
   const [selectedOpts, setSelectedOpts] = useState(() => saved?.selectedOpts || {});
-  const [revealed, setRevealed] = useState(() => new Set());
+  const [revealed, setRevealed] = useState(() => new Set(saved?.revealed || []));
   const [intInputs, setIntInputs] = useState(() => saved?.intInputs || {});
   const [activeSection, setActiveSection] = useState(qs[currentIdx]?.section || sections[0]);
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [expandAll, setExpandAll] = useState(sections.length <= 4);
+  const [showFinish, setShowFinish] = useState(false);
 
   const currentQ = qs[currentIdx];
   const isRevealed = revealed.has(currentIdx);
@@ -1715,8 +1716,9 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
       attempted: Array.from(attempted),
       selectedOpts,
       intInputs,
+      revealed: Array.from(revealed),
     });
-  }, [test.id, currentIdx, attempted, selectedOpts, intInputs]);
+  }, [test.id, currentIdx, attempted, selectedOpts, intInputs, revealed]);
 
   const goTo = useCallback((idx) => {
     if (idx < 0 || idx >= qs.length) return;
@@ -1739,6 +1741,8 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (e.key === 'Escape' && showFinish) { setShowFinish(false); return; }
+      if (showFinish) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
       if (e.key === 'ArrowRight') goTo(currentIdx + 1);
       else if (e.key === 'ArrowLeft') goTo(currentIdx - 1);
@@ -1747,7 +1751,100 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [currentIdx, currentQ, goTo, handleReveal]);
+  }, [currentIdx, currentQ, goTo, handleReveal, showFinish]);
+
+  const computePracticeSummary = useCallback(() => {
+    let score = 0, correct = 0, wrong = 0, wrongInt = 0, skipped = 0;
+    const answers = [];
+    const details = qs.map((q, i) => {
+      if (q.answerText) {
+        answers.push(null);
+        skipped++;
+        return { ans: null, result: 'skipped' };
+      }
+      if (q.type === 'integer') {
+        const raw = intInputs[i] ?? '';
+        const trimmed = String(raw).trim();
+        if (trimmed === '') {
+          answers.push(null);
+          skipped++;
+          return { ans: null, result: 'skipped' };
+        }
+        answers.push(trimmed);
+        if (isNumericalMatch(trimmed, q.correctAnswer)) {
+          score += 4;
+          correct++;
+          return { ans: trimmed, result: 'correct' };
+        }
+        wrongInt++;
+        return { ans: trimmed, result: 'wrong_int' };
+      }
+      const opt = selectedOpts[i] ?? null;
+      answers.push(opt);
+      if (opt === null || typeof q.correctAnswer !== 'number') {
+        skipped++;
+        return { ans: opt, result: 'skipped' };
+      }
+      if (opt === q.correctAnswer) {
+        score += 4;
+        correct++;
+        return { ans: opt, result: 'correct' };
+      }
+      score -= 1;
+      wrong++;
+      return { ans: opt, result: 'wrong' };
+    });
+    return {
+      score, correct, wrong, wrongInt, skipped,
+      maxMarks: test.maxMarks || qs.length * 4,
+      details, answers,
+      mode: 'practice',
+      date: new Date().toISOString()
+    };
+  }, [qs, intInputs, selectedOpts, test.maxMarks]);
+
+  const practiceStats = useMemo(() => {
+    let correct = 0, wrong = 0, wrongInt = 0, answered = 0;
+    qs.forEach((q, i) => {
+      if (q.answerText) return;
+      if (q.type === 'integer') {
+        const raw = String(intInputs[i] ?? '').trim();
+        if (raw === '') return;
+        answered++;
+        if (isNumericalMatch(raw, q.correctAnswer)) correct++;
+        else wrongInt++;
+      } else {
+        const opt = selectedOpts[i] ?? null;
+        if (opt === null || typeof q.correctAnswer !== 'number') return;
+        answered++;
+        if (opt === q.correctAnswer) correct++;
+        else wrong++;
+      }
+    });
+    return {
+      answered,
+      correct,
+      wrong: wrong + wrongInt,
+      unanswered: Math.max(0, qs.length - answered),
+    };
+  }, [qs, intInputs, selectedOpts]);
+
+  const handleSaveAndSubmit = () => {
+    const result = computePracticeSummary();
+    saveResult(test.id, result);
+    setShowFinish(false);
+    if (onSubmit) onSubmit(result);
+  };
+
+  const handleResetProgress = () => {
+    try { localStorage.removeItem(`jee_practice_${test.id}`); } catch { }
+    setCurrentIdx(0);
+    setAttempted(new Set());
+    setSelectedOpts({});
+    setRevealed(new Set());
+    setIntInputs({});
+    setShowFinish(false);
+  };
 
   const sectionIndices = useMemo(() => {
     const map = {};
@@ -1808,19 +1905,28 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
         <div style={{ fontWeight: 700, fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {test.name} — Practice
         </div>
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
+          <button
+            onClick={() => setShowFinish(true)}
+            style={{
+              background: 'var(--btn-primary)', color: 'var(--btn-primary-text)',
+              borderRadius: 8, padding: '7px 14px', fontSize: '0.82rem', fontWeight: 600
+            }}
+          >Finish &amp; Save</button>
           <button
             className="mobile-palette-btn"
+            aria-label="Toggle palette"
             onClick={() => setPaletteOpen(o => !o)}
             style={{
               display: 'none', background: 'var(--bg3)', border: '1px solid var(--border)',
-              borderRadius: 8, padding: '7px 10px', color: 'var(--text2)', fontSize: '0.8rem'
+              borderRadius: 8, padding: '7px 10px', color: 'var(--text2)',
+              alignItems: 'center', justifyContent: 'center'
             }}
-          >☰</button>
-          <button onClick={() => setDark(!dark)} style={{
+          ><IconMenu /></button>
+          <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{
             background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8,
-            padding: '7px 12px', color: 'var(--text2)', fontSize: '0.8rem'
-          }}>{dark ? '☀️' : '🌙'}</button>
+            padding: '7px 10px', color: 'var(--text2)', display: 'inline-flex', alignItems: 'center'
+          }}>{dark ? <IconSun /> : <IconMoon />}</button>
         </div>
       </div>
 
@@ -2075,7 +2181,26 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '8px 2px 4px' }}>
                         {idxs.map(globalIdx => {
                           const isAttempted = attempted.has(globalIdx);
+                          const isRev = revealed.has(globalIdx);
                           const isCurrent = globalIdx === currentIdx;
+                          const pq = qs[globalIdx];
+                          const selOpt = selectedOpts[globalIdx] ?? null;
+                          const rawInt = String(intInputs[globalIdx] ?? '').trim();
+                          const hasAns = selOpt !== null || rawInt !== '';
+                          let bg = 'var(--grey)';
+                          let fg = '#fff';
+                          if (isRev) {
+                            if (pq.type === 'integer' && rawInt !== '') {
+                              bg = isNumericalMatch(rawInt, pq.correctAnswer) ? 'var(--green)' : 'var(--red)';
+                            } else if (typeof pq.correctAnswer === 'number' && pq.type !== 'integer' && selOpt !== null) {
+                              bg = selOpt === pq.correctAnswer ? 'var(--green)' : 'var(--red)';
+                            } else {
+                              bg = 'var(--green)';
+                            }
+                          } else if (hasAns || isAttempted) {
+                            bg = 'var(--btn-primary)';
+                            fg = 'var(--btn-primary-text)';
+                          }
                           return (
                             <div
                               key={globalIdx}
@@ -2083,8 +2208,8 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
                                 width: 34, height: 34, borderRadius: '50%',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer',
-                                background: isAttempted ? 'var(--green)' : 'var(--grey)',
-                                color: '#fff',
+                                background: bg,
+                                color: fg,
                                 outline: isCurrent ? '3px solid var(--accent2)' : 'none',
                                 transition: 'all 0.12s', flexShrink: 0
                               }}
@@ -2103,6 +2228,78 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
           </div>
         )}
       </div>
+
+      {/* Finish & Save Practice Progress Modal */}
+      {showFinish && (
+        <div
+          onClick={() => setShowFinish(false)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 200, padding: 20, backdropFilter: 'blur(4px)'
+          }}
+        >
+          <div
+            className="slide-up"
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--bg2)', border: '1.5px solid var(--border2)',
+              borderRadius: 'var(--sketch-radius)', boxShadow: 'var(--shadow)',
+              padding: 26, maxWidth: 440, width: '100%'
+            }}
+          >
+            <h2 style={{ fontSize: '1.2rem', marginBottom: 6 }}>Save Practice Progress</h2>
+            <p style={{ fontSize: '0.84rem', color: 'var(--text2)', marginBottom: 18, lineHeight: 1.5 }}>
+              Saves a snapshot of your selected options, right/wrong questions, and score to <strong>Past Attempts</strong>. Your practice progress stays saved so you can resume anytime.
+            </p>
+            <div style={{
+              display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 20
+            }}>
+              {[
+                { label: 'Answered', val: practiceStats.answered, color: 'var(--text)' },
+                { label: 'Correct', val: practiceStats.correct, color: 'var(--green)' },
+                { label: 'Wrong', val: practiceStats.wrong, color: 'var(--red)' },
+                { label: 'Left', val: practiceStats.unanswered, color: 'var(--text3)' },
+              ].map(s => (
+                <div key={s.label} style={{
+                  background: 'var(--bg3)', border: '1px solid var(--border)',
+                  borderRadius: 8, padding: '10px 6px', textAlign: 'center'
+                }}>
+                  <div className="mono" style={{ fontSize: '1.25rem', fontWeight: 700, color: s.color }}>{s.val}</div>
+                  <div style={{ fontSize: '0.68rem', color: 'var(--text3)', marginTop: 2 }}>{s.label}</div>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button
+                onClick={handleSaveAndSubmit}
+                style={{
+                  width: '100%', padding: '11px 16px', borderRadius: 8, fontWeight: 700,
+                  background: 'var(--btn-primary)', color: 'var(--btn-primary-text)', fontSize: '0.88rem'
+                }}
+              >Save &amp; View Report</button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  onClick={() => setShowFinish(false)}
+                  style={{
+                    flex: 1, padding: '9px 14px', borderRadius: 8, fontWeight: 600,
+                    background: 'var(--bg3)', border: '1px solid var(--border2)',
+                    color: 'var(--text2)', fontSize: '0.82rem'
+                  }}
+                >Keep Practicing</button>
+                <button
+                  onClick={handleResetProgress}
+                  style={{
+                    padding: '9px 14px', borderRadius: 8, fontWeight: 600,
+                    background: 'transparent', border: '1px solid var(--red)',
+                    color: 'var(--red)', fontSize: '0.82rem'
+                  }}
+                >Reset Progress</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -2188,6 +2385,7 @@ export default function App() {
         <PracticeScreen
           test={activeTest} dark={dark} setDark={setDark}
           onBack={() => { setScreen('home'); setSelectedTest(null); setActiveTest(null); }}
+          onSubmit={result => { setTestResult(result); setReviewMode(false); setScreen('results'); }}
         />
       )}
     </>
