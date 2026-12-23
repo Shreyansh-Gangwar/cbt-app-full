@@ -27,28 +27,55 @@ function loadPracticeState(testId) {
   try { const r = localStorage.getItem(`jee_practice_${testId}`); return r ? JSON.parse(r) : null; } catch { return null; }
 }
 
-// ── Subject color helper ──────────────────────────────────────
+// ── Subject color helper (restrained muted accents) ───────────
 function getSubjectColor(sec) {
   const s = (sec || '').toLowerCase();
   if (s.includes('phys')) return 'var(--phys)';
   if (s.includes('chem')) return 'var(--chem)';
   if (s.includes('math')) return 'var(--math)';
-  return 'var(--accent2)';
+  return 'var(--text2)';
 }
 function getSubjectBg(sec) {
   const s = (sec || '').toLowerCase();
-  if (s.includes('phys')) return '#06b6d422';
-  if (s.includes('chem')) return '#10b98122';
-  if (s.includes('math')) return '#f59e0b22';
-  return '#3b82f622';
+  if (s.includes('phys')) return 'rgba(56,189,248,0.09)';
+  if (s.includes('chem')) return 'rgba(52,211,153,0.09)';
+  if (s.includes('math')) return 'rgba(251,191,36,0.09)';
+  return 'var(--bg3)';
 }
 function getSubjectBorder(sec) {
   const s = (sec || '').toLowerCase();
-  if (s.includes('phys')) return '#06b6d444';
-  if (s.includes('chem')) return '#10b98144';
-  if (s.includes('math')) return '#f59e0b44';
-  return '#3b82f644';
+  if (s.includes('phys')) return 'rgba(56,189,248,0.24)';
+  if (s.includes('chem')) return 'rgba(52,211,153,0.24)';
+  if (s.includes('math')) return 'rgba(251,191,36,0.24)';
+  return 'var(--border)';
 }
+
+// ── Minimal inline SVG icons ──────────────────────────────────
+const IconSun = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+  </svg>
+);
+const IconMoon = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+  </svg>
+);
+const IconSearch = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+  </svg>
+);
+const IconClock = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+  </svg>
+);
+const IconMenu = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+    <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
+  </svg>
+);
 
 // ── Option label helper ───────────────────────────────────────
 const OPTION_LABELS_ALPHA = ['Option A', 'Option B', 'Option C', 'Option D'];
@@ -77,61 +104,88 @@ function isNumericalMatch(inputVal, correctVal) {
   return Math.abs(a - b) <= 1e-6;
 }
 
-// ── Global CSS ────────────────────────────────────────────────
+// ── Global CSS (Hand-drawn Minimalist Monochrome) ─────────────
 const globalCSS = `
-  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --bg: #0f1117; --bg2: #161b27; --bg3: #1e2535; --bg4: #252d40;
-    --border: #2a3350; --border2: #3a4560;
-    --text: #e2e8f0; --text2: #94a3b8; --text3: #64748b;
-    --accent: #3b82f6; --accent2: #60a5fa;
+    --bg: #0c0c0c; --bg2: #121212; --bg3: #1a1a1a; --bg4: #262626;
+    --border: #2e2e2e; --border2: #525252;
+    --text: #f5f5f5; --text2: #b5b5b5; --text3: #7d7d7d;
+    --btn-primary: #f5f5f5; --btn-primary-text: #0c0c0c;
+    --accent: #f5f5f5; --accent2: #d4d4d4;
     --green: #22c55e; --red: #ef4444; --purple: #a855f7; --orange: #f59e0b;
-    --grey: #475569;
-    --phys: #06b6d4; --chem: #10b981; --math: #f59e0b;
-    --radius: 10px; --radius2: 6px;
-    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --grey: #3f3f46;
+    --phys: #e5e5e5; --chem: #d4d4d4; --math: #fafafa;
+    --radius: 12px; --radius2: 8px;
+    --shadow: 3px 3px 0px #2e2e2e;
+    --sketch-radius: 14px 4px 12px 6px / 5px 12px 4px 14px;
   }
   .light {
-    --bg: #f8fafc; --bg2: #f1f5f9; --bg3: #e2e8f0; --bg4: #cbd5e1;
-    --border: #e2e8f0; --border2: #cbd5e1;
-    --text: #0f172a; --text2: #475569; --text3: #64748b;
-    --shadow: 0 4px 24px rgba(0,0,0,0.08);
+    --bg: #faf9f6; --bg2: #ffffff; --bg3: #f3f1ec; --bg4: #e7e5de;
+    --border: #d6d3cb; --border2: #1c1917;
+    --text: #1c1917; --text2: #44403c; --text3: #78716c;
+    --btn-primary: #1c1917; --btn-primary-text: #faf9f6;
+    --accent: #1c1917; --accent2: #44403c;
+    --phys: #1c1917; --chem: #292524; --math: #44403c;
+    --shadow: 3px 3px 0px #1c1917;
   }
-  body { font-family: 'Space Grotesk', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
-  button { font-family: inherit; cursor: pointer; border: none; outline: none; transition: all 0.15s; }
-  button:active { transform: scale(0.98); }
-  input, select { font-family: inherit; }
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: var(--bg2); }
-  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    background-image: radial-gradient(var(--border) 0.75px, transparent 0.75px);
+    background-size: 22px 22px;
+    color: var(--text); min-height: 100vh;
+    -webkit-font-smoothing: antialiased; letter-spacing: -0.011em;
+  }
+  h1, h2 {
+    font-family: 'Architects Daughter', 'Inter', sans-serif;
+    letter-spacing: 0.01em;
+  }
+  button {
+    font-family: inherit; cursor: pointer; border: 1.5px solid transparent; outline: none;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+  button:hover:not(:disabled) { transform: translate(-1px, -1px); }
+  button:active:not(:disabled) { transform: translate(1px, 1px); }
+  input, select {
+    font-family: inherit; outline: none;
+    border-radius: var(--sketch-radius);
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  input:focus, select:focus { border-color: var(--text) !important; box-shadow: 2px 2px 0 var(--border2); }
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 999px; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
   .chapter-strip {
-    display: flex; gap: 6px; overflow-x: auto; padding: 6px 0;
-    scrollbar-width: thin; align-items: center;
+    display: flex; gap: 6px; overflow-x: auto; padding: 4px 0;
+    scrollbar-width: none; align-items: center;
   }
+  .chapter-strip::-webkit-scrollbar { display: none; }
   .pulse-red { animation: pulseRed 1.2s ease-in-out infinite; }
-  @keyframes pulseRed { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,0.4)} 50%{box-shadow:0 0 0 8px rgba(239,68,68,0)} }
-  .fade-in { animation: fadeIn 0.25s ease; }
-  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
-  .slide-up { animation: slideUp 0.35s cubic-bezier(0.16,1,0.3,1); }
-  @keyframes slideUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
-  .q-image { max-width: 100%; height: auto; border-radius: 8px; display: block; }
-  .q-image-invert { transition: filter 0.2s ease; }
+  @keyframes pulseRed { 0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,0.35)} 50%{box-shadow:0 0 0 6px rgba(220,38,38,0)} }
+  .fade-in { animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+  .slide-up { animation: slideUp 0.28s cubic-bezier(0.16,1,0.3,1); }
+  @keyframes slideUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  .q-image { max-width: 100%; height: auto; border-radius: 4px; display: block; }
+  .q-image-invert { transition: filter 0.18s ease; }
   .light .q-image-invert { filter: invert(1); }
   .q-image-zoom { cursor: zoom-in; }
   .zoom-overlay {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+    position: fixed; inset: 0; background: rgba(12,12,12,0.95);
     display: flex; align-items: center; justify-content: center;
     z-index: 2000; cursor: zoom-out; padding: 24px;
   }
   .zoom-overlay img { max-width: 95vw; max-height: 95vh; object-fit: contain; border-radius: 8px; filter: none !important; }
   .cbt-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9rem; }
-  .cbt-table th, .cbt-table td { border: 1px solid var(--border2); padding: 8px 12px; text-align: left; }
-  .cbt-table th { background: var(--bg3); font-weight: 700; }
+  .cbt-table th, .cbt-table td { border: 1.5px solid var(--border2); padding: 8px 12px; text-align: left; }
+  .cbt-table th { background: var(--bg3); font-weight: 600; }
   @media (max-width: 820px) {
     .cbt-sidebar {
       position: fixed !important; right: 0; top: 56px; bottom: 0;
-      z-index: 150; box-shadow: -8px 0 32px rgba(0,0,0,0.5);
+      z-index: 150; box-shadow: -6px 0 0 var(--border2);
     }
     .mobile-palette-btn { display: inline-flex !important; }
   }
@@ -447,9 +501,9 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
     const pyqBanks = tests.filter(t => Boolean(t.supportsChapterFilter || (t.subjects && t.subjects.length > 4)));
     const practiceSets = tests.filter(t => t.mode === 'practice' && !t.supportsChapterFilter);
     return [
-      { key: 'Tests', title: 'Mock & Chapter Tests', subtitle: 'Timed NTA JEE Main CBT simulations', icon: '⏱️', color: '--accent', items: examTests },
-      { key: 'PYQ Banks', title: 'PYQ Question Banks', subtitle: 'Chapter-wise Top 500 archives · Exam or Practice', icon: '📚', color: '--chem', items: pyqBanks },
-      { key: 'Practice Sets', title: 'Selected Practice Sets', subtitle: 'Untimed problem sets with solution images', icon: '⚡', color: '--phys', items: practiceSets },
+      { key: 'Tests', title: 'Mock & Chapter Tests', subtitle: 'Timed NTA JEE Main simulations', items: examTests },
+      { key: 'PYQ Banks', title: 'PYQ Question Banks', subtitle: 'Chapter-wise Top 500 archives · Exam or Practice', items: pyqBanks },
+      { key: 'Practice Sets', title: 'Selected Practice Sets', subtitle: 'Untimed problem sets with solutions', items: practiceSets },
     ].filter(c => c.items.length > 0);
   }, []);
 
@@ -474,61 +528,49 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
 
   return (
     <div style={{ minHeight: '100vh', padding: '0 0 64px' }}>
-      {/* Header */}
-      <div style={{
-        background: 'var(--bg2)', borderBottom: '1px solid var(--border)',
-        padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        height: 62, position: 'sticky', top: 0, zIndex: 100
+      {/* Minimal Header */}
+      <header style={{
+        background: 'var(--bg)', borderBottom: '1px solid var(--border)',
+        padding: '0 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        height: 58, position: 'sticky', top: 0, zIndex: 100
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{
-            width: 34, height: 34, borderRadius: 9,
-            background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
+            width: 26, height: 26, borderRadius: 6,
+            background: 'var(--btn-primary)', color: 'var(--btn-primary-text)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '0.95rem', fontWeight: 800, color: '#fff'
-          }}>JEE</div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.98rem', letterSpacing: '-0.02em' }}>JEE Main CBT Platform</div>
-            <div style={{ fontSize: '0.68rem', color: 'var(--text3)' }}>Lakshya JEE 2026 · NTA Exam Interface</div>
-          </div>
+            fontSize: '0.72rem', fontWeight: 700, letterSpacing: '-0.02em'
+          }}>J</div>
+          <span style={{ fontWeight: 600, fontSize: '0.92rem', letterSpacing: '-0.02em' }}>JEE CBT</span>
+          <span style={{ color: 'var(--text3)', fontSize: '0.78rem' }}>/ Lakshya 2026</span>
         </div>
-        <button onClick={() => setDark(!dark)} style={{
-          background: 'var(--bg3)', border: '1px solid var(--border)',
-          borderRadius: 8, padding: '7px 14px', color: 'var(--text2)', fontSize: '0.82rem', fontWeight: 600
-        }}>{dark ? '☀️ Light' : '🌙 Dark'}</button>
-      </div>
+        <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{
+          background: 'transparent', border: '1px solid var(--border)',
+          borderRadius: 7, padding: '6px 11px', color: 'var(--text2)', fontSize: '0.78rem', fontWeight: 500,
+          display: 'inline-flex', alignItems: 'center', gap: 6
+        }}>{dark ? <><IconSun /> Light</> : <><IconMoon /> Dark</>}</button>
+      </header>
 
-      {/* Hero */}
-      <div style={{
-        background: 'linear-gradient(135deg, var(--bg2) 0%, var(--bg3) 100%)',
-        borderBottom: '1px solid var(--border)', padding: '36px 24px 30px'
-      }}>
-        <div style={{ maxWidth: 1120, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ maxWidth: 600 }}>
-            <div style={{
-              display: 'inline-block', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase',
-              letterSpacing: '0.08em', color: 'var(--accent2)', background: '#3b82f618',
-              border: '1px solid #3b82f644', borderRadius: 20, padding: '4px 12px', marginBottom: 12
-            }}>Authentic NTA JEE Main Layout</div>
-            <h1 style={{ fontSize: '2.15rem', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.15 }}>
-              Practice, Test &amp; Review in Real CBT Format
+      {/* Minimal Hero */}
+      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '52px 28px 34px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <div style={{ maxWidth: 560 }}>
+            <h1 style={{ fontSize: '2.35rem', fontWeight: 650, letterSpacing: '-0.04em', lineHeight: 1.12, color: 'var(--text)' }}>
+              Focused practice, built like the real exam.
             </h1>
-            <p style={{ color: 'var(--text2)', marginTop: 10, fontSize: '0.94rem', lineHeight: 1.55 }}>
-              Organized into timed mock exams, full chapter-wise PYQ banks, and curated practice sets—complete with the official NTA palette, numeric keypad, and marking scheme.
+            <p style={{ color: 'var(--text2)', marginTop: 12, fontSize: '0.95rem', lineHeight: 1.6 }}>
+              Timed mocks, chapter-wise Top 500 PYQ banks, and curated problem sets in a distraction-free NTA JEE Main interface.
             </p>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(128px, 1fr))', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', paddingBottom: 4 }}>
             {[
-              { val: tests.length, label: 'Modules', color: 'var(--accent2)' },
-              { val: totalQs.toLocaleString(), label: 'Questions', color: 'var(--chem)' },
-              { val: '+4 / −1', label: 'MCQ Scheme', color: 'var(--math)' },
-              { val: '+4 / 0', label: 'Numerical', color: 'var(--phys)' },
+              { val: tests.length, label: 'Modules' },
+              { val: totalQs.toLocaleString(), label: 'Questions' },
+              { val: '+4 / −1', label: 'MCQ' },
+              { val: '+4 / 0', label: 'Numerical' },
             ].map(stat => (
-              <div key={stat.label} style={{
-                background: 'var(--bg)', border: '1px solid var(--border)',
-                borderRadius: 12, padding: '14px 16px', textAlign: 'center'
-              }}>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: stat.color, fontFamily: 'JetBrains Mono, monospace' }}>{stat.val}</div>
+              <div key={stat.label}>
+                <div className="mono" style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text)' }}>{stat.val}</div>
                 <div style={{ fontSize: '0.72rem', color: 'var(--text3)', marginTop: 2 }}>{stat.label}</div>
               </div>
             ))}
@@ -538,61 +580,56 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
 
       {/* Category Filter + Search */}
       <div style={{
-        maxWidth: 1120, margin: '22px auto 0', padding: '0 24px',
+        maxWidth: 1080, margin: '0 auto', padding: '0 28px 28px',
         display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between'
       }}>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {['All', ...categories.map(c => c.key)].map(opt => (
-            <button key={opt} onClick={() => setCategoryFilter(opt)} style={{
-              padding: '7px 14px', borderRadius: 20, fontSize: '0.8rem', fontWeight: 600,
-              background: categoryFilter === opt ? 'var(--accent)' : 'var(--bg2)',
-              color: categoryFilter === opt ? '#fff' : 'var(--text2)',
-              border: `1px solid ${categoryFilter === opt ? 'var(--accent)' : 'var(--border)'}`
-            }}>{opt}</button>
-          ))}
+        <div style={{ display: 'flex', gap: 2, padding: 3, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 9 }}>
+          {['All', ...categories.map(c => c.key)].map(opt => {
+            const active = categoryFilter === opt;
+            return (
+              <button key={opt} onClick={() => setCategoryFilter(opt)} style={{
+                padding: '6px 13px', borderRadius: 6, fontSize: '0.79rem', fontWeight: 500,
+                background: active ? 'var(--bg4)' : 'transparent',
+                color: active ? 'var(--text)' : 'var(--text3)',
+              }}>{opt}</button>
+            );
+          })}
         </div>
-        <input
-          type="text" value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search subject, test, or chapter..."
-          style={{
-            background: 'var(--bg2)', border: '1px solid var(--border2)', color: 'var(--text)',
-            borderRadius: 8, padding: '8px 14px', fontSize: '0.84rem', minWidth: 220, flex: '0 1 290px'
-          }}
-        />
+        <div style={{ position: 'relative', flex: '0 1 260px', minWidth: 210 }}>
+          <span style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--text3)', display: 'flex' }}>
+            <IconSearch />
+          </span>
+          <input
+            type="text" value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="Search tests or chapters..."
+            style={{
+              width: '100%', background: 'var(--bg2)', border: '1px solid var(--border)', color: 'var(--text)',
+              borderRadius: 8, padding: '8px 12px 8px 34px', fontSize: '0.82rem'
+            }}
+          />
+        </div>
       </div>
 
       {/* Structured Sections */}
-      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '26px 24px 0' }}>
+      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '4px 28px 0' }}>
         {filteredCategories.map(cat => (
-          <section key={cat.key} style={{ marginBottom: 38 }}>
+          <section key={cat.key} style={{ marginBottom: 42 }}>
             <div style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
               marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid var(--border)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <div style={{
-                  width: 36, height: 36, borderRadius: 10,
-                  background: `var(${cat.color})22`, border: `1px solid var(${cat.color})44`,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.08rem'
-                }}>{cat.icon}</div>
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{cat.title}</div>
-                  <div style={{ fontSize: '0.73rem', color: 'var(--text3)' }}>{cat.subtitle}</div>
-                </div>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                <h2 style={{ fontWeight: 600, fontSize: '0.95rem', letterSpacing: '-0.015em', color: 'var(--text)' }}>{cat.title}</h2>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text3)' }}>{cat.subtitle}</span>
               </div>
-              <span style={{
-                fontSize: '0.72rem', fontWeight: 600, color: 'var(--text3)',
-                background: 'var(--bg2)', border: '1px solid var(--border)',
-                borderRadius: 20, padding: '3px 10px'
-              }}>{cat.items.length}</span>
+              <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text3)' }}>{cat.items.length}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(305px, 1fr))', gap: 12 }}>
               {cat.items.map(test => (
                 <TestCard
                   key={test.id}
                   test={test}
                   result={loadResult(test.id)}
-                  color={test.subject === 'Physics' ? '--phys' : test.subject === 'Chemistry' ? '--chem' : test.subject === 'Mathematics' ? '--math' : '--accent'}
                   onSelect={onSelect}
                   onHistory={t => setHistoryTest(t)}
                 />
@@ -618,97 +655,68 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
   );
 }
 
-function TestCard({ test, result, color, onSelect, onHistory }) {
+function TestCard({ test, result, onSelect, onHistory }) {
   const attemptCount = loadAttempts(test.id).length;
   const practiceSaved = test.mode === 'practice' ? loadPracticeState(test.id) : null;
   const sections = test.subjects || [];
   const isChapterBank = test.supportsChapterFilter || sections.length > 4;
+  const dotColor = getSubjectColor(test.subject);
 
   return (
     <div className="fade-in" style={{
-      background: 'var(--bg2)', border: '1px solid var(--border)',
-      borderRadius: 14, padding: 20, cursor: 'pointer',
-      transition: 'all 0.2s', position: 'relative', overflow: 'hidden'
+      background: 'var(--bg2)', border: '1.5px solid var(--border2)',
+      borderRadius: 'var(--sketch-radius)', padding: '18px 20px', cursor: 'pointer',
+      boxShadow: '2px 2px 0px var(--border)',
+      transition: 'transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease',
+      display: 'flex', flexDirection: 'column', gap: 12, justifyContent: 'space-between'
     }}
       onClick={() => onSelect(test)}
-      onMouseEnter={e => { e.currentTarget.style.borderColor = `var(${color})`; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = 'var(--shadow)'; }}
-      onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = 'none'; }}
+      onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--text)'; e.currentTarget.style.transform = 'translate(-2px, -2px)'; e.currentTarget.style.boxShadow = '4px 4px 0px var(--border2)'; }}
+      onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border2)'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '2px 2px 0px var(--border)'; }}
     >
-      <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: `var(${color})`, borderRadius: '14px 14px 0 0' }} />
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-        <div style={{ fontWeight: 700, fontSize: '1rem' }}>{test.name}</div>
-        <span style={{
-          fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em',
-          padding: '2px 7px', borderRadius: 12, flexShrink: 0,
-          background: isChapterBank ? '#a855f722' : test.mode === 'practice' ? '#10b98122' : '#3b82f622',
-          color: isChapterBank ? 'var(--purple)' : test.mode === 'practice' ? 'var(--chem)' : 'var(--accent2)',
-          border: `1px solid ${isChapterBank ? '#a855f744' : test.mode === 'practice' ? '#10b98144' : '#3b82f644'}`
-        }}>
-          {isChapterBank ? 'PYQ Bank' : test.mode === 'practice' ? 'Practice' : 'Exam'}
-        </span>
-      </div>
-      <div style={{ fontSize: '0.78rem', color: 'var(--text3)', marginBottom: 12, lineHeight: 1.5 }}>{test.chapter}</div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
-        {isChapterBank ? (
-          <>
-            <span style={{
-              fontSize: '0.68rem', padding: '2px 8px', borderRadius: 20,
-              background: getSubjectBg(test.subject), color: getSubjectColor(test.subject),
-              border: `1px solid ${getSubjectBorder(test.subject)}`
-            }}>{test.subject}</span>
-            <span style={{
-              fontSize: '0.68rem', padding: '2px 8px', borderRadius: 20,
-              background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)'
-            }}>{sections.length} Chapters</span>
-            <span style={{
-              fontSize: '0.68rem', padding: '2px 8px', borderRadius: 20,
-              background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)'
-            }}>Exam + Practice</span>
-          </>
-        ) : (
-          sections.map(s => (
-            <span key={s} style={{
-              fontSize: '0.68rem', padding: '2px 8px', borderRadius: 20,
-              background: getSubjectBg(s), color: getSubjectColor(s),
-              border: `1px solid ${getSubjectBorder(s)}`
-            }}>{s}</span>
-          ))
-        )}
+      <div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.7rem', fontWeight: 500, color: 'var(--text3)' }}>
+            <span style={{ width: 6, height: 6, borderRadius: '50%', background: dotColor }} />
+            {test.subject}{isChapterBank ? ` · ${sections.length} chapters` : ''}
+          </span>
+          <span style={{ fontSize: '0.67rem', fontWeight: 500, color: 'var(--text3)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            {isChapterBank ? 'Bank' : test.mode === 'practice' ? 'Practice' : 'Exam'}
+          </span>
+        </div>
+        <div style={{ fontWeight: 600, fontSize: '0.96rem', letterSpacing: '-0.015em', color: 'var(--text)', marginBottom: 4 }}>{test.name}</div>
+        <div style={{ fontSize: '0.78rem', color: 'var(--text3)', lineHeight: 1.5 }}>{test.chapter}</div>
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: '0.78rem', color: 'var(--text3)' }}>
-          {test.totalQuestions}Q{test.duration > 0 ? ` · ${Math.round(test.duration / 60)} min` : ''}{test.maxMarks > 0 ? ` · ${test.maxMarks} marks` : ''}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+        <div className="mono" style={{ fontSize: '0.73rem', color: 'var(--text3)' }}>
+          {test.totalQuestions}Q{test.duration > 0 ? ` · ${Math.round(test.duration / 60)}m` : ''}{test.maxMarks > 0 ? ` · ${test.maxMarks}pts` : ''}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {practiceSaved && practiceSaved.attempted && practiceSaved.attempted.length > 0 && (
-            <div style={{
-              fontSize: '0.72rem', fontWeight: 700, color: 'var(--chem)',
-              background: '#10b98122', padding: '3px 8px', borderRadius: 6
-            }}>
-              {practiceSaved.attempted.length}/{test.totalQuestions} done
-            </div>
+            <span className="mono" style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--chem)' }}>
+              {practiceSaved.attempted.length}/{test.totalQuestions}
+            </span>
           )}
           {result && (
-            <div style={{
-              fontSize: '0.74rem', fontWeight: 700,
+            <span className="mono" style={{
+              fontSize: '0.72rem', fontWeight: 600,
               color: result.score >= 0 ? 'var(--green)' : 'var(--red)',
-              background: result.score >= 0 ? '#22c55e22' : '#ef444422',
-              padding: '3px 8px', borderRadius: 6
             }}>
               {result.score}/{result.maxMarks || test.maxMarks}
-            </div>
+            </span>
           )}
           {attemptCount > 0 && (
             <button
               onClick={e => { e.stopPropagation(); onHistory(test); }}
               style={{
-                fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent2)',
-                background: '#3b82f622', border: '1px solid #3b82f644',
-                borderRadius: 6, padding: '3px 8px'
+                fontSize: '0.7rem', fontWeight: 500, color: 'var(--text2)',
+                background: 'var(--bg4)', border: '1px solid var(--border2)',
+                borderRadius: 6, padding: '2px 7px'
               }}
-            >🕑 {attemptCount}</button>
+            >{attemptCount} past</button>
           )}
+          <span style={{ color: 'var(--text3)', fontSize: '0.82rem' }}>→</span>
         </div>
       </div>
     </div>
@@ -764,7 +772,7 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
       }}>
         <button onClick={onBack} style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '7px 14px', color: 'var(--text2)', fontSize: '0.85rem' }}>← Back</button>
         <div style={{ fontWeight: 700 }}>{test.name}</div>
-        <button onClick={() => setDark(!dark)} style={{ background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8, padding: '7px 14px', color: 'var(--text2)', fontSize: '0.85rem' }}>{dark ? '☀️' : '🌙'}</button>
+        <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{ background: 'transparent', border: '1px solid var(--border)', borderRadius: 7, padding: '6px 10px', color: 'var(--text2)', display: 'inline-flex', alignItems: 'center' }}>{dark ? <IconSun /> : <IconMoon />}</button>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '28px 20px 48px', maxWidth: 820, margin: '0 auto', width: '100%' }}>
@@ -829,7 +837,7 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
           {/* Timer setting (Exam Mode only) */}
           {launchMode === 'exam' && (
             <div style={{ background: 'var(--bg2)', border: '1px solid var(--accent)44', borderRadius: 12, padding: 20, marginBottom: 18 }}>
-              <div style={{ fontWeight: 600, marginBottom: 12, color: 'var(--accent2)' }}>⏱️ Set Test Duration</div>
+              <div style={{ fontWeight: 600, marginBottom: 12, color: 'var(--text)' }}>Set Test Duration</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
                 <input
                   type="number" value={duration} min={5} max={1200}
@@ -848,7 +856,7 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
 
           {/* Marking Scheme */}
           <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, marginBottom: 18 }}>
-            <div style={{ fontWeight: 600, marginBottom: 14 }}>📊 Marking Scheme</div>
+            <div style={{ fontWeight: 600, marginBottom: 14 }}>Marking Scheme</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
               {[
                 { label: 'Correct', value: '+4', bg: '#22c55e22', color: 'var(--green)' },
@@ -865,7 +873,7 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
 
           {/* Palette legend */}
           <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, marginBottom: 24 }}>
-            <div style={{ fontWeight: 600, marginBottom: 12 }}>⌨️ Shortcuts &amp; Palette Legend</div>
+            <div style={{ fontWeight: 600, marginBottom: 12 }}>Shortcuts &amp; Palette Legend</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 10, marginBottom: 12 }}>
               {[
                 { state: S.NOT_VISITED, label: 'Not Visited' },
@@ -892,12 +900,12 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
               else onStartExam(target, duration * 60);
             }}
             style={{
-              width: '100%', padding: '16px', borderRadius: 12,
-              background: 'linear-gradient(135deg, var(--accent), var(--purple))',
-              color: '#fff', fontWeight: 700, fontSize: '1.08rem'
+              width: '100%', padding: '14px 18px', borderRadius: 9,
+              background: 'var(--btn-primary)', color: 'var(--btn-primary-text)',
+              fontWeight: 600, fontSize: '0.95rem', letterSpacing: '-0.01em'
             }}
           >
-            {launchMode === 'practice' ? `Start Practice (${scopedQuestions.length}Q) →` : `Start Exam (${scopedQuestions.length}Q · ${duration} min) →`}
+            {launchMode === 'practice' ? `Start Practice · ${scopedQuestions.length}Q →` : `Start Exam · ${scopedQuestions.length}Q · ${duration} min →`}
           </button>
         </div>
       </div>
@@ -1111,9 +1119,9 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
           border: `1px solid ${isLastFive ? 'var(--red)' : 'var(--border)'}`,
           borderRadius: 8, padding: '6px 14px', flexShrink: 0
         }} className={isLastFive ? 'pulse-red' : ''}>
-          <span>⏱️</span>
-          <span style={{
-            fontFamily: 'JetBrains Mono, monospace', fontWeight: 700, fontSize: '1.05rem',
+          <span style={{ display: 'inline-flex', color: isLastFive ? 'var(--red)' : 'var(--text3)' }}><IconClock /></span>
+          <span className="mono" style={{
+            fontWeight: 600, fontSize: '0.96rem',
             color: isLastFive ? 'var(--red)' : 'var(--text)'
           }}>{fmtTime(timeLeft)}</span>
         </div>
@@ -1121,15 +1129,16 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
           <button
             className="mobile-palette-btn"
             onClick={() => setPaletteOpen(o => !o)}
+            aria-label="Toggle palette"
             style={{
-              display: 'none', background: 'var(--bg3)', border: '1px solid var(--border)',
-              borderRadius: 8, padding: '7px 10px', color: 'var(--text2)', fontSize: '0.8rem'
+              display: 'none', background: 'transparent', border: '1px solid var(--border)',
+              borderRadius: 7, padding: '6px 9px', color: 'var(--text2)', alignItems: 'center'
             }}
-          >☰</button>
-          <button onClick={() => setDark(!dark)} style={{
-            background: 'var(--bg3)', border: '1px solid var(--border)',
-            borderRadius: 8, padding: '7px 12px', color: 'var(--text2)', fontSize: '0.8rem'
-          }}>{dark ? '☀️' : '🌙'}</button>
+          ><IconMenu /></button>
+          <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{
+            background: 'transparent', border: '1px solid var(--border)',
+            borderRadius: 7, padding: '6px 9px', color: 'var(--text2)', display: 'inline-flex', alignItems: 'center'
+          }}>{dark ? <IconSun /> : <IconMoon />}</button>
           <button onClick={() => setShowConfirm(true)} style={{
             background: 'var(--red)', borderRadius: 8, padding: '7px 14px',
             color: '#fff', fontWeight: 700, fontSize: '0.84rem'
@@ -1200,14 +1209,14 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
                       key={optNum}
                       onClick={() => handleAnswer(optNum)}
                       style={{
-                        minHeight: 52, borderRadius: 10,
-                        background: isSelected ? 'var(--accent)' : 'var(--bg2)',
-                        border: `2px solid ${isSelected ? 'var(--accent)' : 'var(--border2)'}`,
-                        color: isSelected ? '#fff' : 'var(--text)',
-                        fontSize: '0.94rem', fontWeight: 700,
+                        minHeight: 52, borderRadius: 'var(--sketch-radius)',
+                        background: isSelected ? 'var(--btn-primary)' : 'var(--bg2)',
+                        border: `1.5px solid ${isSelected ? 'var(--btn-primary)' : 'var(--border2)'}`,
+                        color: isSelected ? 'var(--btn-primary-text)' : 'var(--text)',
+                        fontSize: '0.94rem', fontWeight: 600,
                         display: 'flex', alignItems: 'center', gap: 10,
                         padding: '12px 14px', textAlign: 'left',
-                        boxShadow: isSelected ? '0 4px 16px rgba(59,130,246,0.32)' : 'none',
+                        boxShadow: isSelected ? '3px 3px 0px var(--border2)' : '2px 2px 0px var(--border)',
                       }}
                     >
                       <span style={{
@@ -1480,10 +1489,10 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
           padding: '7px 14px', color: 'var(--text2)', fontSize: '0.85rem'
         }}>← Home</button>
         <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>Results — {test.name}</div>
-        <button onClick={() => setDark(!dark)} style={{
-          background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8,
-          padding: '7px 12px', color: 'var(--text2)', fontSize: '0.85rem'
-        }}>{dark ? '☀️' : '🌙'}</button>
+        <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{
+          background: 'transparent', border: '1px solid var(--border)', borderRadius: 7,
+          padding: '6px 10px', color: 'var(--text2)', display: 'inline-flex', alignItems: 'center'
+        }}>{dark ? <IconSun /> : <IconMoon />}</button>
       </div>
 
       <div style={{ maxWidth: 960, margin: '0 auto', padding: '28px 20px 48px' }}>
@@ -1874,9 +1883,9 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
                   const isSel = selectedOpt === optNum;
                   const isRight = isRevealed && currentQ.correctAnswer === optNum;
                   const isWrongSel = isRevealed && isSel && currentQ.correctAnswer !== optNum;
-                  const bg = isRight ? '#22c55e22' : isWrongSel ? '#ef444422' : isSel ? 'var(--accent)' : 'var(--bg2)';
-                  const border = isRight ? 'var(--green)' : isWrongSel ? 'var(--red)' : isSel ? 'var(--accent)' : 'var(--border2)';
-                  const color = isRight ? 'var(--green)' : isWrongSel ? 'var(--red)' : isSel ? '#fff' : 'var(--text)';
+                  const bg = isRight ? '#22c55e22' : isWrongSel ? '#ef444422' : isSel ? 'var(--btn-primary)' : 'var(--bg2)';
+                  const border = isRight ? 'var(--green)' : isWrongSel ? 'var(--red)' : isSel ? 'var(--btn-primary)' : 'var(--border2)';
+                  const color = isRight ? 'var(--green)' : isWrongSel ? 'var(--red)' : isSel ? 'var(--btn-primary-text)' : 'var(--text)';
                   return (
                     <button
                       key={optNum}
@@ -1925,9 +1934,8 @@ function PracticeScreen({ test, dark, setDark, onBack }) {
             {/* Show/Check Answer button */}
             {!isRevealed && (
               <button onClick={handleReveal} style={{
-                padding: '12px 26px', borderRadius: 10, fontWeight: 700, fontSize: '0.92rem',
-                background: 'linear-gradient(135deg, var(--accent), var(--purple))',
-                color: '#fff', marginBottom: 18
+                padding: '11px 22px', borderRadius: 8, fontWeight: 600, fontSize: '0.88rem',
+                background: 'var(--btn-primary)', color: 'var(--btn-primary-text)', marginBottom: 18
               }}>
                 {selectedOpt !== null || intVal !== '' ? 'Check Answer →' : 'Show Answer →'}
               </button>
