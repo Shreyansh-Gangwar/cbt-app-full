@@ -6,12 +6,20 @@ import { tests, getTestsBySubject } from '../data/questions';
 const S = { NOT_VISITED: 0, NOT_ANSWERED: 1, ANSWERED: 2, MARKED: 3, MARKED_ANSWERED: 4 };
 
 // ── Storage helpers ───────────────────────────────────────────
-function saveResult(testId, result) {
+function saveResult(testId, result, parentTestId = null) {
   try {
+    const attemptId = Date.now();
+    const entry = { ...result, attemptId };
     const existing = loadAttempts(testId);
-    existing.unshift({ ...result, attemptId: Date.now() });
+    existing.unshift(entry);
     localStorage.setItem(`jee_attempts_${testId}`, JSON.stringify(existing));
-    localStorage.setItem(`jee_result_${testId}`, JSON.stringify(result));
+    localStorage.setItem(`jee_result_${testId}`, JSON.stringify(entry));
+    if (parentTestId && parentTestId !== testId) {
+      const parentExisting = loadAttempts(parentTestId);
+      parentExisting.unshift({ ...entry, scopedTestId: testId });
+      localStorage.setItem(`jee_attempts_${parentTestId}`, JSON.stringify(parentExisting));
+      localStorage.setItem(`jee_result_${parentTestId}`, JSON.stringify({ ...entry, scopedTestId: testId }));
+    }
   } catch { }
 }
 function loadResult(testId) {
@@ -111,10 +119,11 @@ const globalCSS = `
   :root {
     --bg: #0c0c0c; --bg2: #121212; --bg3: #1a1a1a; --bg4: #262626;
     --border: #2e2e2e; --border2: #525252;
-    --text: #f5f5f5; --text2: #b5b5b5; --text3: #7d7d7d;
+    --text: #f5f5f5; --text2: #b5b5b5; --text3: #9a9a9a;
     --btn-primary: #f5f5f5; --btn-primary-text: #0c0c0c;
     --accent: #f5f5f5; --accent2: #d4d4d4;
     --green: #22c55e; --red: #ef4444; --purple: #a855f7; --orange: #f59e0b;
+    --green-text: #4ade80; --red-text: #f87171; --orange-text: #fbbf24;
     --grey: #3f3f46;
     --phys: #e5e5e5; --chem: #d4d4d4; --math: #fafafa;
     --radius: 12px; --radius2: 8px;
@@ -124,9 +133,10 @@ const globalCSS = `
   .light {
     --bg: #faf9f6; --bg2: #ffffff; --bg3: #f3f1ec; --bg4: #e7e5de;
     --border: #d6d3cb; --border2: #1c1917;
-    --text: #1c1917; --text2: #44403c; --text3: #78716c;
+    --text: #1c1917; --text2: #44403c; --text3: #57534e;
     --btn-primary: #1c1917; --btn-primary-text: #faf9f6;
     --accent: #1c1917; --accent2: #44403c;
+    --green-text: #15803d; --red-text: #b91c1c; --orange-text: #b45309;
     --phys: #1c1917; --chem: #292524; --math: #44403c;
     --shadow: 3px 3px 0px #1c1917;
   }
@@ -439,7 +449,7 @@ function AttemptsModal({ test, onClose, onReview }) {
             {attempts.map((attempt, i) => {
               const denom = attempt.maxMarks || test.maxMarks || 1;
               const pct = Math.round((attempt.score / denom) * 100);
-              const scoreColor = pct >= 60 ? 'var(--green)' : pct >= 35 ? 'var(--orange)' : 'var(--red)';
+              const scoreColor = pct >= 60 ? 'var(--green-text)' : pct >= 35 ? 'var(--orange-text)' : 'var(--red-text)';
               const date = new Date(attempt.date || attempt.attemptId);
               const dateStr = date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
               const timeStr = date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
@@ -453,16 +463,23 @@ function AttemptsModal({ test, onClose, onReview }) {
                     width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
                     background: 'var(--bg4)', border: '1px solid var(--border2)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: '0.75rem', fontWeight: 700, color: 'var(--text3)'
+                    fontSize: '0.75rem', fontWeight: 700, color: 'var(--text2)'
                   }}>#{attempts.length - i}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text2)' }}>
-                      {dateStr} · {timeStr}
+                    <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      <span>{dateStr} · {timeStr}</span>
+                      {attempt.chapterName && (
+                        <span style={{
+                          fontSize: '0.68rem', fontWeight: 600, color: 'var(--text2)',
+                          background: 'var(--bg4)', border: '1px solid var(--border2)',
+                          borderRadius: 5, padding: '1px 6px'
+                        }}>{attempt.chapterName}</span>
+                      )}
                     </div>
                     <div style={{ display: 'flex', gap: 10, marginTop: 5, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--green)' }}>✓ {attempt.correct} correct</span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--red)' }}>✗ {attempt.wrong + (attempt.wrongInt || 0)} wrong</span>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text3)' }}>— {attempt.skipped} skipped</span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--green-text)' }}>✓ {attempt.correct} correct</span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--red-text)' }}>✗ {attempt.wrong + (attempt.wrongInt || 0)} wrong</span>
+                      <span style={{ fontSize: '0.72rem', color: 'var(--text2)' }}>— {attempt.skipped} skipped</span>
                     </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -752,6 +769,8 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
     return {
       ...test,
       id: `${test.id}__${selectedChapter.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+      parentTestId: test.id,
+      chapterName: selectedChapter,
       name: `${test.subject} — ${selectedChapter}`,
       subjects: [selectedChapter],
       totalQuestions: scopedQuestions.length,
@@ -1057,11 +1076,13 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
     const result = {
       score, correct, wrong, wrongInt, skipped,
       maxMarks: test.maxMarks || qs.length * 4,
+      chapterName: test.chapterName || null,
+      testName: test.name,
       details, answers: [...answers], date: new Date().toISOString()
     };
-    saveResult(test.id, result);
+    saveResult(test.id, result, test.parentTestId || null);
     onSubmit(result);
-  }, [answers, qs, test.id, test.maxMarks, onSubmit]);
+  }, [answers, qs, test.id, test.parentTestId, test.chapterName, test.name, test.maxMarks, onSubmit]);
 
   submitRef.current = handleFinalSubmit;
 
@@ -1485,48 +1506,48 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
         height: 60, position: 'sticky', top: 0, zIndex: 50
       }}>
         <button onClick={onHome} style={{
-          background: 'var(--bg3)', border: '1px solid var(--border)', borderRadius: 8,
-          padding: '7px 14px', color: 'var(--text2)', fontSize: '0.85rem'
+          background: 'var(--bg3)', border: '1px solid var(--border2)', borderRadius: 8,
+          padding: '7px 14px', color: 'var(--text)', fontSize: '0.85rem', fontWeight: 500
         }}>← Home</button>
-        <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>Results — {test.name}</div>
+        <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text)' }}>Results — {test.name}</div>
         <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{
-          background: 'transparent', border: '1px solid var(--border)', borderRadius: 7,
-          padding: '6px 10px', color: 'var(--text2)', display: 'inline-flex', alignItems: 'center'
+          background: 'transparent', border: '1px solid var(--border2)', borderRadius: 7,
+          padding: '6px 10px', color: 'var(--text)', display: 'inline-flex', alignItems: 'center'
         }}>{dark ? <IconSun /> : <IconMoon />}</button>
       </div>
 
       <div style={{ maxWidth: 960, margin: '0 auto', padding: '28px 20px 48px' }}>
         <div className="slide-up" style={{
           background: 'linear-gradient(135deg, var(--bg2), var(--bg3))',
-          border: '1px solid var(--border)', borderRadius: 20, padding: 28,
+          border: '1px solid var(--border2)', borderRadius: 20, padding: 28,
           marginBottom: 24, textAlign: 'center'
         }}>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text3)', marginBottom: 6 }}>Your Score</div>
+          <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--text2)', marginBottom: 6 }}>Your Score</div>
           <div style={{
             fontSize: '3.6rem', fontWeight: 900, letterSpacing: '-0.04em',
-            color: pct >= 60 ? 'var(--green)' : pct >= 35 ? 'var(--orange)' : 'var(--red)',
+            color: pct >= 60 ? 'var(--green-text)' : pct >= 35 ? 'var(--orange-text)' : 'var(--red-text)',
             lineHeight: 1
           }}>{result.score}</div>
-          <div style={{ fontSize: '1.1rem', color: 'var(--text2)', marginBottom: 20 }}>
+          <div style={{ fontSize: '1.1rem', color: 'var(--text)', marginBottom: 20, fontWeight: 500 }}>
             out of {maxMarks} ({pct}%)
           </div>
           <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             {[
-              { label: 'Correct', val: result.correct, color: 'var(--green)', bg: '#22c55e22' },
-              { label: 'Wrong', val: wrongTotal, color: 'var(--red)', bg: '#ef444422' },
-              { label: 'Skipped', val: result.skipped, color: 'var(--text3)', bg: '#64748b22' },
+              { label: 'Correct', val: result.correct, color: 'var(--green-text)', bg: 'rgba(34,197,94,0.14)', border: 'var(--green)' },
+              { label: 'Wrong', val: wrongTotal, color: 'var(--red-text)', bg: 'rgba(239,68,68,0.14)', border: 'var(--red)' },
+              { label: 'Skipped', val: result.skipped, color: 'var(--text)', bg: 'var(--bg4)', border: 'var(--border2)' },
             ].map(item => (
-              <div key={item.label} style={{ background: item.bg, borderRadius: 12, padding: '14px 24px', minWidth: 96 }}>
+              <div key={item.label} style={{ background: item.bg, border: `1px solid ${item.border}`, borderRadius: 12, padding: '14px 24px', minWidth: 96 }}>
                 <div style={{ fontSize: '1.8rem', fontWeight: 800, color: item.color }}>{item.val}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text2)', marginTop: 2 }}>{item.label}</div>
+                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text2)', marginTop: 2 }}>{item.label}</div>
               </div>
             ))}
           </div>
           {reviewMode && (
             <div style={{
-              background: '#3b82f611', border: '1px solid #3b82f644',
+              background: 'var(--bg4)', border: '1px solid var(--border2)',
               borderRadius: 10, padding: '9px 16px', marginTop: 14,
-              fontSize: '0.8rem', color: 'var(--accent2)'
+              fontSize: '0.82rem', fontWeight: 500, color: 'var(--text)'
             }}>
               📋 Reviewing a past attempt
             </div>
@@ -1542,7 +1563,7 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
               padding: '10px 22px', borderRadius: 10, fontWeight: 600,
               background: reviewMode ? 'var(--btn-primary)' : 'var(--bg4)',
               border: reviewMode ? 'none' : '1px solid var(--border2)',
-              color: reviewMode ? 'var(--btn-primary-text)' : 'var(--text2)', fontSize: '0.88rem'
+              color: reviewMode ? 'var(--btn-primary-text)' : 'var(--text)', fontSize: '0.88rem'
             }}>Back to Home</button>
           </div>
         </div>
@@ -1560,14 +1581,14 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
             const secScore = secCorrect * 4 - secWrongMcq;
             return (
               <div key={sec} style={{
-                background: 'var(--bg2)', border: '1px solid var(--border)',
+                background: 'var(--bg2)', border: '1px solid var(--border2)',
                 borderRadius: 10, padding: '12px 14px', textAlign: 'center', cursor: 'pointer'
               }} onClick={() => setFilterSection(sec === filterSection ? 'All' : sec)}>
-                <div style={{ fontSize: '0.7rem', fontWeight: 700, color: getSubjectColor(sec), marginBottom: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text)', marginBottom: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {sec}
                 </div>
-                <div style={{ fontSize: '1.35rem', fontWeight: 800 }}>{secScore}</div>
-                <div style={{ fontSize: '0.7rem', color: 'var(--text3)' }}>{secCorrect}/{secDetails.length} correct</div>
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text)' }}>{secScore}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text2)' }}>{secCorrect}/{secDetails.length} correct</div>
               </div>
             );
           })}
@@ -1575,16 +1596,16 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
 
         {/* Filters */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-          <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>
+          <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text)' }}>
             Question Analysis ({filteredQs.length})
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {['All', 'Correct', 'Wrong', 'Skipped'].map(s => (
               <button key={s} onClick={() => setStatusFilter(s)} style={{
-                padding: '6px 12px', borderRadius: 6, fontSize: '0.76rem', fontWeight: 600,
+                padding: '6px 12px', borderRadius: 6, fontSize: '0.78rem', fontWeight: 600,
                 background: statusFilter === s ? 'var(--btn-primary)' : 'var(--bg3)',
-                color: statusFilter === s ? 'var(--btn-primary-text)' : 'var(--text2)',
-                border: `1px solid ${statusFilter === s ? 'var(--btn-primary)' : 'var(--border)'}`
+                color: statusFilter === s ? 'var(--btn-primary-text)' : 'var(--text)',
+                border: `1px solid ${statusFilter === s ? 'var(--btn-primary)' : 'var(--border2)'}`
               }}>{s}</button>
             ))}
             {sections.length > 1 && (
@@ -1620,14 +1641,14 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: '0.8rem', fontWeight: 700, color: '#fff', flexShrink: 0
                   }}>{isCorrect ? '✓' : isWrong ? '✗' : '−'}</div>
-                  <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>Q{q.id}</div>
+                  <div style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text)' }}>Q{q.id}</div>
                   <div style={{
-                    fontSize: '0.7rem', padding: '2px 8px', borderRadius: 12,
-                    background: isCorrect ? '#22c55e22' : det.result === 'wrong' ? '#ef444422' : '#64748b22',
-                    color: isCorrect ? 'var(--green)' : det.result === 'wrong' ? 'var(--red)' : 'var(--text3)'
+                    fontSize: '0.72rem', fontWeight: 700, padding: '2px 8px', borderRadius: 12,
+                    background: isCorrect ? 'rgba(34,197,94,0.16)' : det.result === 'wrong' ? 'rgba(239,68,68,0.16)' : 'var(--bg4)',
+                    color: isCorrect ? 'var(--green-text)' : det.result === 'wrong' ? 'var(--red-text)' : 'var(--text2)'
                   }}>{isCorrect ? '+4' : det.result === 'wrong' ? '−1' : '0'}</div>
-                  {q.tag && <span style={{ fontSize: '0.7rem', color: 'var(--accent2)' }}>{q.tag}</span>}
-                  <div style={{ marginLeft: 'auto', fontSize: '0.72rem', color: 'var(--text3)' }}>
+                  {q.tag && <span style={{ fontSize: '0.72rem', color: 'var(--text2)', fontWeight: 500 }}>{q.tag}</span>}
+                  <div style={{ marginLeft: 'auto', fontSize: '0.74rem', color: 'var(--text2)' }}>
                     {q.type === 'integer' ? 'Numerical' : 'MCQ'} · {q.section}
                   </div>
                 </div>
@@ -1638,24 +1659,24 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
 
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', fontSize: '0.85rem' }}>
                   <div style={{
-                    background: '#22c55e22', border: '1px solid var(--green)',
-                    borderRadius: 8, padding: '6px 14px', color: 'var(--green)'
+                    background: 'rgba(34,197,94,0.14)', border: '1px solid var(--green)',
+                    borderRadius: 8, padding: '6px 14px', color: 'var(--green-text)'
                   }}>
                     Correct: <strong>{q.type === 'integer' ? q.correctAnswer : getOptionLabel(test, q.correctAnswer, q)}</strong>
                   </div>
                   {det.ans !== null ? (
                     <div style={{
-                      background: isCorrect ? '#22c55e22' : '#ef444422',
+                      background: isCorrect ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)',
                       border: `1px solid ${isCorrect ? 'var(--green)' : 'var(--red)'}`,
                       borderRadius: 8, padding: '6px 14px',
-                      color: isCorrect ? 'var(--green)' : 'var(--red)'
+                      color: isCorrect ? 'var(--green-text)' : 'var(--red-text)'
                     }}>
                       Your answer: <strong>{q.type === 'integer' ? det.ans : getOptionLabel(test, det.ans, q)}</strong>
                     </div>
                   ) : (
                     <div style={{
-                      background: '#64748b22', border: '1px solid var(--border2)',
-                      borderRadius: 8, padding: '6px 14px', color: 'var(--text3)'
+                      background: 'var(--bg4)', border: '1px solid var(--border2)',
+                      borderRadius: 8, padding: '6px 14px', color: 'var(--text2)', fontWeight: 500
                     }}>Not attempted</div>
                   )}
                 </div>
@@ -1799,9 +1820,11 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
       maxMarks: test.maxMarks || qs.length * 4,
       details, answers,
       mode: 'practice',
+      chapterName: test.chapterName || null,
+      testName: test.name,
       date: new Date().toISOString()
     };
-  }, [qs, intInputs, selectedOpts, test.maxMarks]);
+  }, [qs, intInputs, selectedOpts, test.maxMarks, test.chapterName, test.name]);
 
   const practiceStats = useMemo(() => {
     let correct = 0, wrong = 0, wrongInt = 0, answered = 0;
@@ -1831,7 +1854,7 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
 
   const handleSaveAndSubmit = () => {
     const result = computePracticeSummary();
-    saveResult(test.id, result);
+    saveResult(test.id, result, test.parentTestId || null);
     setShowFinish(false);
     if (onSubmit) onSubmit(result);
   };
@@ -2340,8 +2363,25 @@ export default function App() {
           dark={dark} setDark={setDark}
           onSelect={handleSelectTest}
           onReviewAttempt={(test, attempt) => {
+            let scoped = test;
+            if (attempt.chapterName) {
+              const chQs = test.questions.filter(q => q.section === attempt.chapterName);
+              if (chQs.length > 0) {
+                scoped = {
+                  ...test,
+                  id: attempt.scopedTestId || `${test.id}__${attempt.chapterName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+                  parentTestId: test.id,
+                  chapterName: attempt.chapterName,
+                  name: attempt.testName || `${test.subject} — ${attempt.chapterName}`,
+                  subjects: [attempt.chapterName],
+                  totalQuestions: chQs.length,
+                  maxMarks: attempt.maxMarks || chQs.length * 4,
+                  questions: chQs,
+                };
+              }
+            }
             setSelectedTest(test);
-            setActiveTest(test);
+            setActiveTest(scoped);
             setTestResult(attempt);
             setReviewMode(true);
             setScreen('results');
