@@ -137,21 +137,30 @@ const globalCSS = `
   }
 `;
 
-// ── Palette bubble colors ─────────────────────────────────────
+// ── Palette bubble colors (authentic NTA JEE Main shapes) ──────
 function bubbleStyle(state, selected) {
   const base = {
-    width: 34, height: 34, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-    fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer', border: '2px solid transparent',
-    transition: 'all 0.12s', position: 'relative', flexShrink: 0
+    width: 36, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center',
+    fontSize: '0.74rem', fontWeight: 700, cursor: 'pointer', border: '1px solid transparent',
+    transition: 'all 0.12s', position: 'relative', flexShrink: 0, userSelect: 'none'
   };
-  if (selected) base.outline = '3px solid var(--accent2)';
+  if (selected) {
+    base.outline = '2.5px solid var(--accent2)';
+    base.outlineOffset = '2px';
+  }
   switch (state) {
-    case S.NOT_VISITED: return { ...base, background: 'var(--grey)', color: '#fff' };
-    case S.NOT_ANSWERED: return { ...base, background: 'var(--red)', color: '#fff' };
-    case S.ANSWERED: return { ...base, background: 'var(--green)', color: '#fff' };
-    case S.MARKED: return { ...base, background: 'var(--purple)', color: '#fff' };
-    case S.MARKED_ANSWERED: return { ...base, background: 'var(--purple)', color: '#fff', border: '2px solid var(--green)' };
-    default: return base;
+    case S.NOT_VISITED:
+      return { ...base, borderRadius: '6px', background: 'var(--bg4)', color: 'var(--text2)', borderColor: 'var(--border2)' };
+    case S.NOT_ANSWERED:
+      return { ...base, borderRadius: '4px 4px 14px 14px', background: '#dc2626', color: '#fff' };
+    case S.ANSWERED:
+      return { ...base, borderRadius: '14px 14px 4px 4px', background: '#16a34a', color: '#fff' };
+    case S.MARKED:
+      return { ...base, borderRadius: '50%', background: '#7c3aed', color: '#fff' };
+    case S.MARKED_ANSWERED:
+      return { ...base, borderRadius: '50%', background: '#7c3aed', color: '#fff', boxShadow: 'inset 0 -3px 0 #22c55e' };
+    default:
+      return base;
   }
 }
 
@@ -425,153 +434,175 @@ function AttemptsModal({ test, onClose, onReview }) {
 }
 
 // ═══════════════════════════════════════════════════════════════
-//  SCREEN: HOME / TEST SELECTION
+//  SCREEN: HOME / STRUCTURED LANDING PAGE
 // ═══════════════════════════════════════════════════════════════
 function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
-  const grouped = getTestsBySubject();
-  const subjectColors = { Physics: '--phys', Chemistry: '--chem', Mathematics: '--math', 'Part Test': '--accent' };
-  const subjectIcons = { Physics: '⚡', Chemistry: '⚗️', Mathematics: '∑', 'Part Test': '📋' };
   const [historyTest, setHistoryTest] = useState(null);
-  const [subjectFilter, setSubjectFilter] = useState('All');
+  const [categoryFilter, setCategoryFilter] = useState('All');
   const [search, setSearch] = useState('');
 
   const totalQs = useMemo(() => tests.reduce((acc, t) => acc + (t.totalQuestions || t.questions.length), 0), []);
-  const filterOptions = ['All', ...Object.keys(grouped)];
+  const categories = useMemo(() => {
+    const examTests = tests.filter(t => t.mode !== 'practice' && !t.supportsChapterFilter);
+    const pyqBanks = tests.filter(t => Boolean(t.supportsChapterFilter || (t.subjects && t.subjects.length > 4)));
+    const practiceSets = tests.filter(t => t.mode === 'practice' && !t.supportsChapterFilter);
+    return [
+      { key: 'Tests', title: 'Mock & Chapter Tests', subtitle: 'Timed NTA JEE Main CBT simulations', icon: '⏱️', color: '--accent', items: examTests },
+      { key: 'PYQ Banks', title: 'PYQ Question Banks', subtitle: 'Chapter-wise Top 500 archives · Exam or Practice', icon: '📚', color: '--chem', items: pyqBanks },
+      { key: 'Practice Sets', title: 'Selected Practice Sets', subtitle: 'Untimed problem sets with solution images', icon: '⚡', color: '--phys', items: practiceSets },
+    ].filter(c => c.items.length > 0);
+  }, []);
 
-  const filteredGrouped = useMemo(() => {
-    const out = {};
+  const filteredCategories = useMemo(() => {
     const q = search.trim().toLowerCase();
-    Object.entries(grouped).forEach(([subject, list]) => {
-      if (subjectFilter !== 'All' && subject !== subjectFilter) return;
-      const matched = list.filter(t => {
-        if (!q) return true;
-        return (
-          t.name.toLowerCase().includes(q) ||
-          (t.chapter || '').toLowerCase().includes(q) ||
-          (t.subjects || []).some(s => s.toLowerCase().includes(q))
-        );
-      });
-      if (matched.length) out[subject] = matched;
-    });
-    return out;
-  }, [grouped, subjectFilter, search]);
+    return categories
+      .filter(c => categoryFilter === 'All' || c.key === categoryFilter)
+      .map(c => ({
+        ...c,
+        items: c.items.filter(t => {
+          if (!q) return true;
+          return (
+            t.name.toLowerCase().includes(q) ||
+            (t.subject || '').toLowerCase().includes(q) ||
+            (t.chapter || '').toLowerCase().includes(q) ||
+            (t.subjects || []).some(s => s.toLowerCase().includes(q))
+          );
+        })
+      }))
+      .filter(c => c.items.length > 0);
+  }, [categories, categoryFilter, search]);
 
   return (
-    <div style={{ minHeight: '100vh', padding: '0 0 60px' }}>
+    <div style={{ minHeight: '100vh', padding: '0 0 64px' }}>
       {/* Header */}
       <div style={{
         background: 'var(--bg2)', borderBottom: '1px solid var(--border)',
         padding: '0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        height: 64, position: 'sticky', top: 0, zIndex: 100
+        height: 62, position: 'sticky', top: 0, zIndex: 100
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'linear-gradient(135deg, var(--accent), var(--purple))',
+            width: 34, height: 34, borderRadius: 9,
+            background: 'linear-gradient(135deg, #2563eb, #7c3aed)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '1.1rem', fontWeight: 800, color: '#fff'
-          }}>J</div>
+            fontSize: '0.95rem', fontWeight: 800, color: '#fff'
+          }}>JEE</div>
           <div>
-            <div style={{ fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.02em' }}>JEE CBT Platform</div>
-            <div style={{ fontSize: '0.7rem', color: 'var(--text3)', marginTop: 1 }}>Lakshya JEE 2026</div>
+            <div style={{ fontWeight: 700, fontSize: '0.98rem', letterSpacing: '-0.02em' }}>JEE Main CBT Platform</div>
+            <div style={{ fontSize: '0.68rem', color: 'var(--text3)' }}>Lakshya JEE 2026 · NTA Exam Interface</div>
           </div>
         </div>
         <button onClick={() => setDark(!dark)} style={{
           background: 'var(--bg3)', border: '1px solid var(--border)',
-          borderRadius: 8, padding: '8px 14px', color: 'var(--text2)', fontSize: '0.85rem'
+          borderRadius: 8, padding: '7px 14px', color: 'var(--text2)', fontSize: '0.82rem', fontWeight: 600
         }}>{dark ? '☀️ Light' : '🌙 Dark'}</button>
       </div>
 
       {/* Hero */}
       <div style={{
         background: 'linear-gradient(135deg, var(--bg2) 0%, var(--bg3) 100%)',
-        borderBottom: '1px solid var(--border)', padding: '40px 24px 32px', textAlign: 'center'
+        borderBottom: '1px solid var(--border)', padding: '36px 24px 30px'
       }}>
-        <div style={{ fontSize: '2.2rem', fontWeight: 800, letterSpacing: '-0.04em', lineHeight: 1.15 }}>
-          Select Your Test or PYQ Bank
-        </div>
-        <div style={{ color: 'var(--text2)', marginTop: 10, fontSize: '0.96rem' }}>
-          Full Computer Based Test &amp; Chapter-wise Practice Experience
-        </div>
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginTop: 20, flexWrap: 'wrap' }}>
-          {[
-            { label: `${tests.length} Tests & Banks`, icon: '📋' },
-            { label: `${totalQs.toLocaleString()} Questions`, icon: '❓' },
-            { label: '+4 / −1 MCQ · 0 Numerical', icon: '📊' },
-            { label: 'Dark & Light Mode', icon: '🌓' },
-          ].map(item => (
-            <div key={item.label} style={{
-              background: 'var(--bg)', border: '1px solid var(--border)',
-              borderRadius: 8, padding: '7px 14px', fontSize: '0.82rem',
-              color: 'var(--text2)', display: 'flex', gap: 6, alignItems: 'center'
-            }}>
-              <span>{item.icon}</span> {item.label}
-            </div>
-          ))}
+        <div style={{ maxWidth: 1120, margin: '0 auto', display: 'flex', flexWrap: 'wrap', gap: 24, alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ maxWidth: 600 }}>
+            <div style={{
+              display: 'inline-block', fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase',
+              letterSpacing: '0.08em', color: 'var(--accent2)', background: '#3b82f618',
+              border: '1px solid #3b82f644', borderRadius: 20, padding: '4px 12px', marginBottom: 12
+            }}>Authentic NTA JEE Main Layout</div>
+            <h1 style={{ fontSize: '2.15rem', fontWeight: 800, letterSpacing: '-0.035em', lineHeight: 1.15 }}>
+              Practice, Test &amp; Review in Real CBT Format
+            </h1>
+            <p style={{ color: 'var(--text2)', marginTop: 10, fontSize: '0.94rem', lineHeight: 1.55 }}>
+              Organized into timed mock exams, full chapter-wise PYQ banks, and curated practice sets—complete with the official NTA palette, numeric keypad, and marking scheme.
+            </p>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(128px, 1fr))', gap: 10 }}>
+            {[
+              { val: tests.length, label: 'Modules', color: 'var(--accent2)' },
+              { val: totalQs.toLocaleString(), label: 'Questions', color: 'var(--chem)' },
+              { val: '+4 / −1', label: 'MCQ Scheme', color: 'var(--math)' },
+              { val: '+4 / 0', label: 'Numerical', color: 'var(--phys)' },
+            ].map(stat => (
+              <div key={stat.label} style={{
+                background: 'var(--bg)', border: '1px solid var(--border)',
+                borderRadius: 12, padding: '14px 16px', textAlign: 'center'
+              }}>
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: stat.color, fontFamily: 'JetBrains Mono, monospace' }}>{stat.val}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text3)', marginTop: 2 }}>{stat.label}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Filter & search bar */}
+      {/* Category Filter + Search */}
       <div style={{
-        maxWidth: 1080, margin: '24px auto 0', padding: '0 24px',
+        maxWidth: 1120, margin: '22px auto 0', padding: '0 24px',
         display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between'
       }}>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {filterOptions.map(opt => (
-            <button key={opt} onClick={() => setSubjectFilter(opt)} style={{
+          {['All', ...categories.map(c => c.key)].map(opt => (
+            <button key={opt} onClick={() => setCategoryFilter(opt)} style={{
               padding: '7px 14px', borderRadius: 20, fontSize: '0.8rem', fontWeight: 600,
-              background: subjectFilter === opt ? 'var(--accent)' : 'var(--bg2)',
-              color: subjectFilter === opt ? '#fff' : 'var(--text2)',
-              border: `1px solid ${subjectFilter === opt ? 'var(--accent)' : 'var(--border)'}`
+              background: categoryFilter === opt ? 'var(--accent)' : 'var(--bg2)',
+              color: categoryFilter === opt ? '#fff' : 'var(--text2)',
+              border: `1px solid ${categoryFilter === opt ? 'var(--accent)' : 'var(--border)'}`
             }}>{opt}</button>
           ))}
         </div>
         <input
           type="text" value={search} onChange={e => setSearch(e.target.value)}
-          placeholder="Search test or chapter..."
+          placeholder="Search subject, test, or chapter..."
           style={{
             background: 'var(--bg2)', border: '1px solid var(--border2)', color: 'var(--text)',
-            borderRadius: 8, padding: '8px 14px', fontSize: '0.85rem', minWidth: 220, flex: '0 1 280px'
+            borderRadius: 8, padding: '8px 14px', fontSize: '0.84rem', minWidth: 220, flex: '0 1 290px'
           }}
         />
       </div>
 
-      {/* Grouped cards */}
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 24px' }}>
-        {Object.entries(filteredGrouped).map(([subject, subjectTests]) => (
-          <div key={subject} style={{ marginBottom: 40 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16 }}>
-              <div style={{
-                width: 38, height: 38, borderRadius: 10,
-                background: `var(${subjectColors[subject] || '--accent'})22`,
-                border: `1px solid var(${subjectColors[subject] || '--accent'})44`,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1.15rem'
-              }}>{subjectIcons[subject] || '📚'}</div>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '1.08rem' }}>{subject}</div>
-                <div style={{ fontSize: '0.74rem', color: 'var(--text3)' }}>
-                  {subjectTests.length} {subjectTests.length === 1 ? 'item' : 'items'}
+      {/* Structured Sections */}
+      <div style={{ maxWidth: 1120, margin: '0 auto', padding: '26px 24px 0' }}>
+        {filteredCategories.map(cat => (
+          <section key={cat.key} style={{ marginBottom: 38 }}>
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid var(--border)'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{
+                  width: 36, height: 36, borderRadius: 10,
+                  background: `var(${cat.color})22`, border: `1px solid var(${cat.color})44`,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.08rem'
+                }}>{cat.icon}</div>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{cat.title}</div>
+                  <div style={{ fontSize: '0.73rem', color: 'var(--text3)' }}>{cat.subtitle}</div>
                 </div>
               </div>
+              <span style={{
+                fontSize: '0.72rem', fontWeight: 600, color: 'var(--text3)',
+                background: 'var(--bg2)', border: '1px solid var(--border)',
+                borderRadius: 20, padding: '3px 10px'
+              }}>{cat.items.length}</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 }}>
-              {subjectTests.map(test => (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))', gap: 16 }}>
+              {cat.items.map(test => (
                 <TestCard
                   key={test.id}
                   test={test}
                   result={loadResult(test.id)}
-                  color={subjectColors[subject] || '--accent'}
+                  color={test.subject === 'Physics' ? '--phys' : test.subject === 'Chemistry' ? '--chem' : test.subject === 'Mathematics' ? '--math' : '--accent'}
                   onSelect={onSelect}
                   onHistory={t => setHistoryTest(t)}
                 />
               ))}
             </div>
-          </div>
+          </section>
         ))}
-        {Object.keys(filteredGrouped).length === 0 && (
-          <div style={{ textAlign: 'center', color: 'var(--text3)', padding: '48px 0' }}>
-            No tests match your search.
+        {filteredCategories.length === 0 && (
+          <div style={{ textAlign: 'center', color: 'var(--text3)', padding: '56px 0' }}>
+            No tests or banks match your filter.
           </div>
         )}
       </div>
@@ -1195,53 +1226,93 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
               </div>
             )}
 
-            {/* Numerical input (supports negative & decimal) */}
+            {/* Numerical input + Authentic NTA On-Screen Numeric Keypad */}
             {currentQ.type === 'integer' && (
               <div style={{
                 background: 'var(--bg2)', border: '1px solid var(--border)',
-                borderRadius: 12, padding: 18, marginBottom: 20
+                borderRadius: 12, padding: 18, marginBottom: 20, maxWidth: 360
               }}>
-                <div style={{ color: 'var(--text2)', fontSize: '0.86rem', marginBottom: 10 }}>
-                  Enter your numerical answer (integers, decimals, or negative values allowed):
+                <div style={{ color: 'var(--text2)', fontSize: '0.84rem', marginBottom: 10, fontWeight: 600 }}>
+                  Enter your numerical answer:
                 </div>
                 <input
                   type="text"
                   inputMode="decimal"
                   value={intInputs[currentIdx]}
                   onChange={e => handleIntInput(e.target.value)}
-                  placeholder="Type answer..."
+                  placeholder="Type or use keypad..."
                   style={{
                     background: 'var(--bg3)', border: '1px solid var(--border2)',
-                    borderRadius: 8, padding: '12px 18px', color: 'var(--text)',
-                    fontSize: '1.3rem', width: 220, textAlign: 'center',
-                    fontFamily: 'JetBrains Mono, monospace'
+                    borderRadius: 8, padding: '11px 16px', color: 'var(--text)',
+                    fontSize: '1.25rem', width: '100%', textAlign: 'center',
+                    fontFamily: 'JetBrains Mono, monospace', marginBottom: 12
                   }}
                 />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                  {['7', '8', '9', '4', '5', '6', '1', '2', '3', '-', '0', '.'].map(key => (
+                    <button
+                      key={key}
+                      onClick={() => handleIntInput((intInputs[currentIdx] || '') + key)}
+                      style={{
+                        background: 'var(--bg3)', border: '1px solid var(--border2)',
+                        borderRadius: 7, padding: '10px 0', color: 'var(--text)',
+                        fontSize: '1rem', fontWeight: 700, fontFamily: 'JetBrains Mono, monospace'
+                      }}
+                    >{key}</button>
+                  ))}
+                  <button
+                    onClick={() => handleIntInput((intInputs[currentIdx] || '').slice(0, -1))}
+                    style={{
+                      background: 'var(--bg4)', border: '1px solid var(--border2)',
+                      borderRadius: 7, padding: '9px 0', color: 'var(--text2)', fontSize: '0.8rem', fontWeight: 600
+                    }}
+                  >⌫ Backspace</button>
+                  <button
+                    onClick={() => handleIntInput('')}
+                    style={{
+                      gridColumn: 'span 2', background: '#ef444422', border: '1px solid #ef444444',
+                      borderRadius: 7, padding: '9px 0', color: 'var(--red)', fontSize: '0.8rem', fontWeight: 600
+                    }}
+                  >Clear All</button>
+                </div>
               </div>
             )}
 
-            {/* Action buttons */}
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {/* Authentic NTA JEE Main Action Bar */}
+            <div style={{
+              background: 'var(--bg2)', border: '1px solid var(--border)',
+              borderRadius: 12, padding: '12px 14px',
+              display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center'
+            }}>
+              <button onClick={goNext} disabled={currentIdx === qs.length - 1} style={{
+                background: '#16a34a', borderRadius: 8, padding: '10px 18px',
+                color: '#fff', fontWeight: 700, fontSize: '0.83rem',
+                opacity: currentIdx === qs.length - 1 ? 0.55 : 1
+              }}>Save &amp; Next</button>
               <button onClick={handleMarkReview} style={{
-                background: 'var(--purple)', borderRadius: 8, padding: '10px 16px',
-                color: '#fff', fontWeight: 600, fontSize: '0.84rem'
-              }}>Mark for Review &amp; Next</button>
+                background: answers[currentIdx] !== null ? '#d97706' : '#7c3aed',
+                borderRadius: 8, padding: '10px 16px',
+                color: '#fff', fontWeight: 700, fontSize: '0.83rem'
+              }}>
+                {answers[currentIdx] !== null ? 'Save & Mark for Review' : 'Mark for Review & Next'}
+              </button>
               <button onClick={handleClear} style={{
                 background: 'var(--bg3)', border: '1px solid var(--border2)',
-                borderRadius: 8, padding: '10px 16px', color: 'var(--text2)', fontWeight: 600, fontSize: '0.84rem'
+                borderRadius: 8, padding: '10px 14px', color: 'var(--text2)', fontWeight: 600, fontSize: '0.83rem'
               }}>Clear Response</button>
               <div style={{ flex: 1 }} />
               <button onClick={goPrev} disabled={currentIdx === 0} style={{
                 background: 'var(--bg3)', border: '1px solid var(--border2)',
-                borderRadius: 8, padding: '10px 16px',
+                borderRadius: 8, padding: '10px 14px',
                 color: currentIdx === 0 ? 'var(--text3)' : 'var(--text2)',
-                fontWeight: 600, fontSize: '0.84rem', opacity: currentIdx === 0 ? 0.5 : 1
-              }}>← Previous</button>
+                fontWeight: 600, fontSize: '0.83rem', opacity: currentIdx === 0 ? 0.5 : 1
+              }}>&lt;&lt; Back</button>
               <button onClick={goNext} disabled={currentIdx === qs.length - 1} style={{
-                background: 'var(--accent)', borderRadius: 8, padding: '10px 20px',
-                color: '#fff', fontWeight: 700, fontSize: '0.84rem',
-                opacity: currentIdx === qs.length - 1 ? 0.5 : 1
-              }}>Save &amp; Next →</button>
+                background: 'var(--bg3)', border: '1px solid var(--border2)',
+                borderRadius: 8, padding: '10px 14px',
+                color: currentIdx === qs.length - 1 ? 'var(--text3)' : 'var(--text2)',
+                fontWeight: 600, fontSize: '0.83rem', opacity: currentIdx === qs.length - 1 ? 0.5 : 1
+              }}>Next &gt;&gt;</button>
             </div>
           </div>
         </div>
@@ -1258,14 +1329,16 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
                 display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8
               }}>
                 {[
-                  { label: 'Answered', val: answered, color: 'var(--green)' },
-                  { label: 'Marked', val: marked, color: 'var(--purple)' },
-                  { label: 'Not Ans.', val: notAnswered, color: 'var(--red)' },
-                  { label: 'Not Visit.', val: notVisited, color: 'var(--grey)' },
+                  { state: S.NOT_VISITED, label: 'Not Visited', val: notVisited },
+                  { state: S.NOT_ANSWERED, label: 'Not Ans.', val: notAnswered },
+                  { state: S.ANSWERED, label: 'Answered', val: answered },
+                  { state: S.MARKED, label: 'Marked', val: marked },
                 ].map(item => (
-                  <div key={item.label} style={{ textAlign: 'center' }}>
-                    <div style={{ fontWeight: 800, fontSize: '1.15rem', color: item.color }}>{item.val}</div>
-                    <div style={{ fontSize: '0.64rem', color: 'var(--text3)' }}>{item.label}</div>
+                  <div key={item.label} style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <div style={{ ...bubbleStyle(item.state, false), width: 28, height: 26, fontSize: '0.7rem', cursor: 'default' }}>
+                      {item.val}
+                    </div>
+                    <span style={{ fontSize: '0.64rem', color: 'var(--text2)', lineHeight: 1.2 }}>{item.label}</span>
                   </div>
                 ))}
               </div>
