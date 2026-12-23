@@ -282,26 +282,101 @@ function fmtTime(s) {
   return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
 
+// ── Bounded image preload cache (rolling per-chapter window) ──
+const _preloadedImages = new Map();
+const MAX_PRELOAD_CACHE = 60;
+
+function preloadImageUrl(url) {
+  if (!url || typeof window === 'undefined') return;
+  if (_preloadedImages.has(url)) return;
+  if (_preloadedImages.size >= MAX_PRELOAD_CACHE) {
+    const oldestKey = _preloadedImages.keys().next().value;
+    _preloadedImages.delete(oldestKey);
+  }
+  const img = new window.Image();
+  img.decoding = 'async';
+  img.src = url;
+  _preloadedImages.set(url, img);
+}
+
+/**
+ * Preload up to `count` upcoming question images starting at `currentIdx`,
+ * strictly bounded to the current chapter/section segment.
+ */
+function useImagePreloader(qs, currentIdx, count = 5) {
+  useEffect(() => {
+    if (!qs || qs.length === 0 || currentIdx < 0 || currentIdx >= qs.length) return;
+    const activeSection = qs[currentIdx]?.section;
+    let loaded = 0;
+    for (let i = currentIdx; i < qs.length && loaded < count + 1; i++) {
+      const q = qs[i];
+      if (!q) break;
+      if (i > currentIdx && activeSection && q.section !== activeSection) break;
+      if (q.questionImage) {
+        preloadImageUrl(q.questionImage);
+        loaded++;
+      }
+    }
+    // In practice mode, also warm up the current question's solution image (if any)
+    const curSol = qs[currentIdx]?.solutionImage;
+    if (curSol) preloadImageUrl(curSol);
+  }, [qs, currentIdx, count]);
+}
+
 // ── Zoom-able question image (adaptive dark/light inversion) ──
 function QuestionImage({ src, alt, invertForLight = false }) {
   const [zoomed, setZoomed] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [src]);
+  const [loaded, setLoaded] = useState(() => {
+    if (!src) return false;
+    const cached = _preloadedImages.get(src);
+    return Boolean(cached && cached.complete && cached.naturalWidth > 0);
+  });
+  const imgRef = useRef(null);
+
+  useEffect(() => {
+    setFailed(false);
+    const cached = src ? _preloadedImages.get(src) : null;
+    if (cached && cached.complete && cached.naturalWidth > 0) {
+      setLoaded(true);
+    } else if (imgRef.current && imgRef.current.complete && imgRef.current.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [src]);
+
   useEffect(() => {
     if (!zoomed) return;
     const onKey = (e) => { if (e.key === 'Escape') setZoomed(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [zoomed]);
+
   if (!src || failed) return null;
   const cls = `q-image q-image-zoom${invertForLight ? ' q-image-invert' : ''}`;
   return (
     <>
+      {!loaded && (
+        <div style={{
+          minHeight: 110, width: '100%', maxWidth: 640, borderRadius: 8,
+          background: 'var(--bg3)', border: '1px solid var(--border)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: '0.8rem', color: 'var(--text2)', fontWeight: 500
+        }}>
+          Loading question image…
+        </div>
+      )}
       <img
+        ref={imgRef}
         src={src} alt={alt || 'Question'}
         className={cls}
+        decoding="async"
+        fetchPriority="high"
+        style={loaded ? undefined : { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+        onLoad={() => { setLoaded(true); preloadImageUrl(src); }}
         onClick={() => setZoomed(true)}
-        onError={() => setFailed(true)}
+        onError={() => { setFailed(true); setLoaded(true); }}
       />
       {zoomed && (
         <div className="zoom-overlay" onClick={() => setZoomed(false)}>
@@ -955,6 +1030,7 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
   const timerRef = useRef(null);
   const submitRef = useRef(null);
   const currentQ = qs[currentIdx];
+  useImagePreloader(qs, currentIdx, 5);
 
   useEffect(() => {
     if (currentQ && currentQ.section && currentQ.section !== activeSection) {
@@ -1720,6 +1796,7 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
   const [showFinish, setShowFinish] = useState(false);
 
   const currentQ = qs[currentIdx];
+  useImagePreloader(qs, currentIdx, 5);
   const isRevealed = revealed.has(currentIdx);
   const selectedOpt = selectedOpts[currentIdx] ?? null;
   const intVal = intInputs[currentIdx] ?? '';
