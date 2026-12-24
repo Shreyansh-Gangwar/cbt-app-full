@@ -251,6 +251,7 @@ When building practice mode features:
 - Question images live in `public/q/` → served as `/q/q{id}.jpg`
 - Solution images live in `public/a/` → served as `/a/a{id}.jpg`
 - Multiple solution images per question are supported (array)
+- Render any newly extracted PDF question/option/solution images at **300 DPI** (white-on-transparent RGBA PNGs)
 - Images must be responsive: `max-width: 100%`, `height: auto`
 - Click-to-zoom should be handled with a lightbox pattern (simple state toggle, no library)
 

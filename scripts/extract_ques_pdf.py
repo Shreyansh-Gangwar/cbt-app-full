@@ -230,7 +230,7 @@ def match_page_labels_to_regions(page, page_num):
     return matched
 
 
-def render_merged_clips(page, rects, dpi=220):
+def render_merged_clips(page, rects, dpi=300):
     """Render one or more clip rects from a PDF page and stack vertically into one grayscale PIL Image."""
     scale = dpi / 72.0
     mat = fitz.Matrix(scale, scale)
@@ -293,7 +293,7 @@ def main():
                 raw = doc.extract_image(payload)
                 gray = Image.open(io.BytesIO(raw["image"])).convert("L")
             else:
-                gray = render_merged_clips(doc[pno - 1], payload, dpi=220)
+                gray = render_merged_clips(doc[pno - 1], payload, dpi=300)
             out_png = out_img_dir / f"q{global_id}.png"
             saved = make_white_transparent_png(gray, out_png, pad=16)
             if not saved:

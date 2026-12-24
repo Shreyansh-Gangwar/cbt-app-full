@@ -33,7 +33,7 @@ Choose the cleanest format per question:
 | Plain text, simple math, equations, formulas | **Text + KaTeX LaTeX** (`$...$` inline, `$$...$$` display) | `questionText`, `options` |
 | Simple tables (Match List, data tables) | **HTML `<table>` with class `cbt-table`** | `questionText` |
 | Simple geometric grids / schematics | **Inline SVG** using `stroke="currentColor"` (adapts to dark/light automatically) | `questionSvg` |
-| Organic structures, reaction schemes, Newman/Haworth projections, VSEPR diagrams, graphs, complex math layouts | **200–300 DPI inverted white-on-transparent RGBA PNG** (auto-flips to dark ink in light mode via `.q-image-invert`) | `questionImage` / `optionImages` |
+| Organic structures, reaction schemes, Newman/Haworth projections, VSEPR diagrams, graphs, complex math layouts | **300 DPI inverted white-on-transparent RGBA PNG** (auto-flips to dark ink in light mode via `.q-image-invert`) | `questionImage` / `optionImages` |
 | Solutions not available yet | **Empty string `""`** — UI hides the solution image area completely | `solutionImage: ""` |
 
 ---
@@ -101,7 +101,7 @@ Use the reusable Python pipeline with `/opt/homebrew/bin/python3.13` (requires P
 1. **Chapter index mapping:** Add a `(chapter_name, start_q, end_q)` list matching Page 1 of the PDF.
 2. **Answer key parsing:** Extracts `Q. (1–4)` or `Q. <number>` pairs from the answer key pages and asserts **zero missing** and **zero duplicate** IDs.
 3. **Header detection:** Locates `Q{n}.`, `Chapter:`, and page footers using PyMuPDF block bounding boxes so question crops cleanly exclude redundant headers and footers.
-4. **White-on-transparent PNG inversion:** Renders each question body at 200 DPI grayscale, auto-trims margins with 18 px padding, maps light pixels to alpha `0` (transparent) and dark ink to crisp `#FFFFFF` RGBA. In light mode, `.q-image-invert` flips them cleanly back to dark-on-transparent via CSS `filter: invert(1)`.
+4. **White-on-transparent PNG inversion:** Renders each question body at 300 DPI grayscale, auto-trims margins with 18 px padding, maps light pixels to alpha `0` (transparent) and dark ink to crisp `#FFFFFF` RGBA. In light mode, `.q-image-invert` flips them cleanly back to dark-on-transparent via CSS `filter: invert(1)`.
 5. **Output & verification report:** Writes `src/data/{slug}.js` and updates `scripts/extraction_report.json`.
 
 ### Quality-Check Checklist After Adding Questions

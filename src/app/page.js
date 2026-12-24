@@ -35,6 +35,37 @@ function loadPracticeState(testId) {
   try { const r = localStorage.getItem(`jee_practice_${testId}`); return r ? JSON.parse(r) : null; } catch { return null; }
 }
 
+// ── Chapter & randomization helpers ───────────────────────────
+function getTestSections(test) {
+  if (!test) return [];
+  if (Array.isArray(test.subjects) && test.subjects.length > 0) return test.subjects;
+  return [...new Set((test.questions || []).map(q => q.section).filter(Boolean))];
+}
+function hasMultiChapters(test) {
+  return Boolean(test && (test.supportsChapterFilter || getTestSections(test).length >= 2));
+}
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+function makeChapterComboKey(chapters) {
+  const slug = chapters
+    .map(c => c.toLowerCase().replace(/[^a-z0-9]+/g, '_'))
+    .sort()
+    .join('__');
+  // Compact deterministic hash for long combos so localStorage keys stay short
+  let h = 2166136261;
+  for (let i = 0; i < slug.length; i++) {
+    h ^= slug.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `multi_${chapters.length}_${(h >>> 0).toString(36)}`;
+}
+
 // ── Subject color helper (restrained muted accents) ───────────
 function getSubjectColor(sec) {
   const s = (sec || '').toLowerCase();
@@ -544,11 +575,21 @@ function AttemptsModal({ test, onClose, onReview }) {
                     <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <span>{dateStr} · {timeStr}</span>
                       {attempt.chapterName && (
+                        <span
+                          title={Array.isArray(attempt.selectedChapters) ? attempt.selectedChapters.join(', ') : attempt.chapterName}
+                          style={{
+                            fontSize: '0.68rem', fontWeight: 600, color: 'var(--text2)',
+                            background: 'var(--bg4)', border: '1px solid var(--border2)',
+                            borderRadius: 5, padding: '1px 6px'
+                          }}
+                        >{attempt.chapterName}</span>
+                      )}
+                      {attempt.isRandomized && (
                         <span style={{
-                          fontSize: '0.68rem', fontWeight: 600, color: 'var(--text2)',
-                          background: 'var(--bg4)', border: '1px solid var(--border2)',
-                          borderRadius: 5, padding: '1px 6px'
-                        }}>{attempt.chapterName}</span>
+                          fontSize: '0.64rem', fontWeight: 600, color: 'var(--orange-text)',
+                          background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)',
+                          borderRadius: 5, padding: '1px 5px'
+                        }}>Mixed</span>
                       )}
                     </div>
                     <div style={{ display: 'flex', gap: 10, marginTop: 5, flexWrap: 'wrap' }}>
@@ -587,15 +628,14 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [search, setSearch] = useState('');
 
-  const totalQs = useMemo(() => tests.reduce((acc, t) => acc + (t.totalQuestions || t.questions.length), 0), []);
   const categories = useMemo(() => {
     const examTests = tests.filter(t => t.mode !== 'practice' && !t.supportsChapterFilter);
     const pyqBanks = tests.filter(t => Boolean(t.supportsChapterFilter || (t.subjects && t.subjects.length > 4)));
     const practiceSets = tests.filter(t => t.mode === 'practice' && !t.supportsChapterFilter);
     return [
-      { key: 'Tests', title: 'Mock & Chapter Tests', subtitle: 'Timed NTA JEE Main simulations', items: examTests },
-      { key: 'PYQ Banks', title: 'PYQ Question Banks', subtitle: 'Chapter-wise Top 500 archives · Exam or Practice', items: pyqBanks },
-      { key: 'Practice Sets', title: 'Selected Practice Sets', subtitle: 'Untimed problem sets with solutions', items: practiceSets },
+      { key: 'Tests', title: 'Mock & Chapter Tests', items: examTests },
+      { key: 'PYQ Banks', title: 'PYQ Question Banks', items: pyqBanks },
+      { key: 'Practice Sets', title: 'Selected Practice Sets', items: practiceSets },
     ].filter(c => c.items.length > 0);
   }, []);
 
@@ -634,7 +674,6 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
             fontSize: '0.72rem', fontWeight: 700, letterSpacing: '-0.02em'
           }}>J</div>
           <span style={{ fontWeight: 600, fontSize: '0.92rem', letterSpacing: '-0.02em' }}>JEE CBT</span>
-          <span style={{ color: 'var(--text3)', fontSize: '0.78rem' }}>/ Lakshya 2026</span>
         </div>
         <button onClick={() => setDark(!dark)} aria-label="Toggle theme" style={{
           background: 'transparent', border: '1px solid var(--border)',
@@ -643,36 +682,9 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
         }}>{dark ? <><IconSun /> Light</> : <><IconMoon /> Dark</>}</button>
       </header>
 
-      {/* Minimal Hero */}
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: '52px 28px 34px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <div style={{ maxWidth: 560 }}>
-            <h1 style={{ fontSize: '2.35rem', fontWeight: 650, letterSpacing: '-0.04em', lineHeight: 1.12, color: 'var(--text)' }}>
-              Focused practice, built like the real exam.
-            </h1>
-            <p style={{ color: 'var(--text2)', marginTop: 12, fontSize: '0.95rem', lineHeight: 1.6 }}>
-              Timed mocks, chapter-wise Top 500 PYQ banks, and curated problem sets in a distraction-free NTA JEE Main interface.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', paddingBottom: 4 }}>
-            {[
-              { val: tests.length, label: 'Modules' },
-              { val: totalQs.toLocaleString(), label: 'Questions' },
-              { val: '+4 / −1', label: 'MCQ' },
-              { val: '+4 / 0', label: 'Numerical' },
-            ].map(stat => (
-              <div key={stat.label}>
-                <div className="mono" style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--text)' }}>{stat.val}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--text3)', marginTop: 2 }}>{stat.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
       {/* Category Filter + Search */}
       <div style={{
-        maxWidth: 1080, margin: '0 auto', padding: '0 28px 28px',
+        maxWidth: 1080, margin: '0 auto', padding: '28px 28px 24px',
         display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between'
       }}>
         <div style={{ display: 'flex', gap: 2, padding: 3, background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 9 }}>
@@ -708,12 +720,9 @@ function HomeScreen({ dark, setDark, onSelect, onReviewAttempt }) {
           <section key={cat.key} style={{ marginBottom: 42 }}>
             <div style={{
               display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
-              marginBottom: 14, paddingBottom: 10, borderBottom: '1px solid var(--border)'
+              marginBottom: 14, paddingBottom: 8, borderBottom: '1px solid var(--border)'
             }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                <h2 style={{ fontWeight: 600, fontSize: '0.95rem', letterSpacing: '-0.015em', color: 'var(--text)' }}>{cat.title}</h2>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text3)' }}>{cat.subtitle}</span>
-              </div>
+              <h2 style={{ fontWeight: 600, fontSize: '0.95rem', letterSpacing: '-0.015em', color: 'var(--text)' }}>{cat.title}</h2>
               <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text3)' }}>{cat.items.length}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(305px, 1fr))', gap: 12 }}>
@@ -776,8 +785,7 @@ function TestCard({ test, result, onSelect, onHistory }) {
             {isChapterBank ? 'Bank' : test.mode === 'practice' ? 'Practice' : 'Exam'}
           </span>
         </div>
-        <div style={{ fontWeight: 600, fontSize: '0.96rem', letterSpacing: '-0.015em', color: 'var(--text)', marginBottom: 4 }}>{test.name}</div>
-        <div style={{ fontSize: '0.78rem', color: 'var(--text3)', lineHeight: 1.5 }}>{test.chapter}</div>
+        <div style={{ fontWeight: 600, fontSize: '0.98rem', letterSpacing: '-0.015em', color: 'var(--text)' }}>{test.name}</div>
       </div>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
@@ -819,43 +827,117 @@ function TestCard({ test, result, onSelect, onHistory }) {
 //  SCREEN: INSTRUCTIONS & LAUNCH PICKER (Full / Chapter, Exam / Practice)
 // ═══════════════════════════════════════════════════════════════
 function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice, onBack }) {
-  const isChapterBank = Boolean(test.supportsChapterFilter || (test.subjects && test.subjects.length > 4));
-  const [selectedChapter, setSelectedChapter] = useState('ALL');
+  const allSections = useMemo(() => getTestSections(test), [test]);
+  const isChapterBank = hasMultiChapters(test);
+  const [selectedChapters, setSelectedChapters] = useState(() => new Set(allSections));
+  const [chapterSearch, setChapterSearch] = useState('');
   const [launchMode, setLaunchMode] = useState(test.mode === 'practice' ? 'practice' : 'exam');
 
+  // Keep selectedChapters synced if test changes
+  useEffect(() => {
+    setSelectedChapters(new Set(allSections));
+    setChapterSearch('');
+    setLaunchMode(test.mode === 'practice' ? 'practice' : 'exam');
+  }, [test.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Selected chapters preserved in original PDF section order
+  const orderedSelected = useMemo(
+    () => allSections.filter(sec => selectedChapters.has(sec)),
+    [allSections, selectedChapters]
+  );
+  const allSelected = allSections.length > 0 && orderedSelected.length === allSections.length;
+  const isMultiRandom = orderedSelected.length >= 2 && !allSelected;
+
+  const visibleSections = useMemo(() => {
+    const q = chapterSearch.trim().toLowerCase();
+    if (!q) return allSections;
+    return allSections.filter(sec => sec.toLowerCase().includes(q));
+  }, [allSections, chapterSearch]);
+
+  const chapterCounts = useMemo(() => {
+    const counts = {};
+    allSections.forEach(s => { counts[s] = 0; });
+    test.questions.forEach(q => {
+      counts[q.section] = (counts[q.section] || 0) + 1;
+    });
+    return counts;
+  }, [allSections, test.questions]);
+
   const scopedQuestions = useMemo(() => {
-    if (selectedChapter === 'ALL') return test.questions;
-    return test.questions.filter(q => q.section === selectedChapter);
-  }, [test.questions, selectedChapter]);
+    if (!isChapterBank || allSelected) return test.questions;
+    if (orderedSelected.length === 0) return [];
+    const allowed = new Set(orderedSelected);
+    return test.questions.filter(q => allowed.has(q.section));
+  }, [test.questions, isChapterBank, allSelected, orderedSelected]);
 
   const suggestedMinutes = useMemo(() => {
-    if (selectedChapter === 'ALL') {
+    if (!isChapterBank || allSelected) {
       return Math.max(10, Math.round((test.duration || 10800) / 60));
     }
     const perQ = test.subject === 'Mathematics' ? 2.5 : 1.5;
     return Math.max(10, Math.round(scopedQuestions.length * perQ));
-  }, [selectedChapter, scopedQuestions.length, test.duration, test.subject]);
+  }, [isChapterBank, allSelected, scopedQuestions.length, test.duration, test.subject]);
 
   const [duration, setDuration] = useState(suggestedMinutes);
   useEffect(() => { setDuration(suggestedMinutes); }, [suggestedMinutes]);
 
+  const toggleChapter = (sec) => {
+    setSelectedChapters(prev => {
+      const next = new Set(prev);
+      if (next.has(sec)) next.delete(sec);
+      else next.add(sec);
+      return next;
+    });
+  };
+
   const buildScopedTest = () => {
-    if (selectedChapter === 'ALL') return test;
+    if (!isChapterBank || allSelected) return test;
+    if (orderedSelected.length === 1) {
+      const single = orderedSelected[0];
+      const chQs = test.questions
+        .map((q, idx) => ({ ...q, _pdfIndex: idx }))
+        .filter(q => q.section === single);
+      return {
+        ...test,
+        id: `${test.id}__${single.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+        parentTestId: test.id,
+        chapterName: single,
+        selectedChapters: [single],
+        isRandomized: false,
+        name: `${test.subject} — ${single}`,
+        subjects: [single],
+        totalQuestions: chQs.length,
+        maxMarks: chQs.length * 4,
+        questions: chQs,
+      };
+    }
+    // Multi-chapter selection (2+ chapters, fewer than all) → shuffle questions
+    const allowed = new Set(orderedSelected);
+    const filteredWithIdx = test.questions
+      .map((q, idx) => ({ ...q, _pdfIndex: idx }))
+      .filter(q => allowed.has(q.section));
+    const shuffledQs = shuffleArray(filteredWithIdx);
+    const label = orderedSelected.length <= 2
+      ? orderedSelected.join(' + ')
+      : `${orderedSelected.length} Chapters`;
     return {
       ...test,
-      id: `${test.id}__${selectedChapter.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+      id: `${test.id}__${makeChapterComboKey(orderedSelected)}`,
       parentTestId: test.id,
-      chapterName: selectedChapter,
-      name: `${test.subject} — ${selectedChapter}`,
-      subjects: [selectedChapter],
-      totalQuestions: scopedQuestions.length,
-      maxMarks: scopedQuestions.length * 4,
-      questions: scopedQuestions,
+      chapterName: label,
+      selectedChapters: orderedSelected,
+      isRandomized: true,
+      name: `${test.subject} — ${label} (Mixed)`,
+      subjects: orderedSelected,
+      totalQuestions: shuffledQs.length,
+      maxMarks: shuffledQs.length * 4,
+      questions: shuffledQs,
     };
   };
 
   const mcqCount = scopedQuestions.filter(q => q.type !== 'integer').length;
   const intCount = scopedQuestions.filter(q => q.type === 'integer').length;
+  const canStart = scopedQuestions.length > 0;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -904,27 +986,118 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
             </div>
           )}
 
-          {/* Chapter scope picker */}
+          {/* Chapter scope picker (multi-select checkboxes) */}
           {isChapterBank && (
             <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: 20, marginBottom: 18 }}>
-              <div style={{ fontWeight: 600, marginBottom: 12 }}>Select Chapter Scope</div>
-              <select
-                value={selectedChapter}
-                onChange={e => setSelectedChapter(e.target.value)}
-                style={{
-                  width: '100%', background: 'var(--bg3)', color: 'var(--text)',
-                  border: '1px solid var(--border2)', borderRadius: 8, padding: '11px 14px',
-                  fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer'
-                }}
-              >
-                <option value="ALL">All {test.subjects.length} Chapters ({test.totalQuestions} Questions)</option>
-                {test.subjects.map((sec, idx) => {
-                  const count = test.questions.filter(q => q.section === sec).length;
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                <div style={{ fontWeight: 600 }}>
+                  Select Chapters
+                  <span style={{ fontSize: '0.78rem', fontWeight: 500, color: 'var(--text3)', marginLeft: 8 }}>
+                    {orderedSelected.length}/{allSections.length} selected
+                  </span>
+                </div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedChapters(new Set(allSections))}
+                    style={{
+                      background: allSelected ? 'var(--btn-primary)' : 'var(--bg3)',
+                      color: allSelected ? 'var(--btn-primary-text)' : 'var(--text2)',
+                      border: `1px solid ${allSelected ? 'var(--btn-primary)' : 'var(--border2)'}`,
+                      borderRadius: 6, padding: '4px 10px', fontSize: '0.74rem', fontWeight: 600
+                    }}
+                  >Select All</button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedChapters(new Set())}
+                    style={{
+                      background: 'var(--bg3)', color: 'var(--text2)',
+                      border: '1px solid var(--border2)',
+                      borderRadius: 6, padding: '4px 10px', fontSize: '0.74rem', fontWeight: 600
+                    }}
+                  >Clear</button>
+                </div>
+              </div>
+
+              {/* Ordering mode indicator */}
+              <div style={{
+                marginBottom: 12, padding: '8px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 500,
+                display: 'flex', alignItems: 'center', gap: 8,
+                background: isMultiRandom ? 'rgba(245,158,11,0.12)' : 'var(--bg3)',
+                border: `1px solid ${isMultiRandom ? 'rgba(245,158,11,0.4)' : 'var(--border)'}`,
+                color: isMultiRandom ? 'var(--orange-text)' : 'var(--text2)',
+              }}>
+                <span>{isMultiRandom ? '⇄' : '↓'}</span>
+                <span>
+                  {orderedSelected.length === 0
+                    ? 'Select at least one chapter to begin.'
+                    : isMultiRandom
+                      ? 'Multi-chapter mix: questions will be randomized (chapter tags hidden during test) · results shown in PDF order.'
+                      : allSelected
+                        ? 'All chapters selected: questions will stay in sequential PDF order.'
+                        : 'Single chapter selected: questions will stay in sequential PDF order.'}
+                </span>
+              </div>
+
+              {allSections.length > 6 && (
+                <div style={{ position: 'relative', marginBottom: 10 }}>
+                  <span style={{ position: 'absolute', left: 11, top: '50%', transform: 'translateY(-50%)', color: 'var(--text3)', display: 'flex' }}>
+                    <IconSearch />
+                  </span>
+                  <input
+                    type="text"
+                    value={chapterSearch}
+                    onChange={e => setChapterSearch(e.target.value)}
+                    placeholder="Filter chapters..."
+                    style={{
+                      width: '100%', background: 'var(--bg3)', border: '1px solid var(--border)',
+                      color: 'var(--text)', borderRadius: 8, padding: '8px 12px 8px 34px', fontSize: '0.82rem'
+                    }}
+                  />
+                </div>
+              )}
+
+              <div style={{
+                maxHeight: 280, overflowY: 'auto', display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 8,
+                paddingRight: 4
+              }}>
+                {visibleSections.map(sec => {
+                  const idx = allSections.indexOf(sec);
+                  const checked = selectedChapters.has(sec);
+                  const count = chapterCounts[sec] || 0;
                   return (
-                    <option key={sec} value={sec}>{idx + 1}. {sec} ({count} Questions)</option>
+                    <label
+                      key={sec}
+                      style={{
+                        display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer',
+                        padding: '9px 11px', borderRadius: 8,
+                        background: checked ? 'var(--bg4)' : 'var(--bg3)',
+                        border: `1.5px solid ${checked ? 'var(--text)' : 'var(--border)'}`,
+                        userSelect: 'none', transition: 'all 0.12s ease'
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleChapter(sec)}
+                        style={{ width: 15, height: 15, accentColor: 'var(--accent)', flexShrink: 0, cursor: 'pointer' }}
+                      />
+                      <span style={{ flex: 1, minWidth: 0, fontSize: '0.82rem', fontWeight: checked ? 600 : 500, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {idx + 1}. {sec}
+                      </span>
+                      <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--text3)', flexShrink: 0 }}>
+                        {count}Q
+                      </span>
+                    </label>
                   );
                 })}
-              </select>
+                {visibleSections.length === 0 && (
+                  <div style={{ gridColumn: '1 / -1', textAlign: 'center', color: 'var(--text3)', padding: '16px 0', fontSize: '0.82rem' }}>
+                    No chapters match &ldquo;{chapterSearch}&rdquo;.
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -988,7 +1161,9 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
           </div>
 
           <button
+            disabled={!canStart}
             onClick={() => {
+              if (!canStart) return;
               const target = buildScopedTest();
               if (launchMode === 'practice') onStartPractice(target);
               else onStartExam(target, duration * 60);
@@ -996,10 +1171,15 @@ function InstructionsScreen({ test, dark, setDark, onStartExam, onStartPractice,
             style={{
               width: '100%', padding: '14px 18px', borderRadius: 9,
               background: 'var(--btn-primary)', color: 'var(--btn-primary-text)',
-              fontWeight: 600, fontSize: '0.95rem', letterSpacing: '-0.01em'
+              fontWeight: 600, fontSize: '0.95rem', letterSpacing: '-0.01em',
+              opacity: canStart ? 1 : 0.45, cursor: canStart ? 'pointer' : 'not-allowed'
             }}
           >
-            {launchMode === 'practice' ? `Start Practice · ${scopedQuestions.length}Q →` : `Start Exam · ${scopedQuestions.length}Q · ${duration} min →`}
+            {!canStart
+              ? 'Select at least one chapter to start'
+              : launchMode === 'practice'
+                ? `Start Practice · ${scopedQuestions.length}Q${isMultiRandom ? ' (Mixed)' : ''} →`
+                : `Start Exam · ${scopedQuestions.length}Q${isMultiRandom ? ' (Mixed)' : ''} · ${duration} min →`}
           </button>
         </div>
       </div>
@@ -1128,37 +1308,48 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
   const handleFinalSubmit = useCallback(() => {
     clearInterval(timerRef.current);
     let score = 0, correct = 0, wrong = 0, wrongInt = 0, skipped = 0;
-    const details = qs.map((q, i) => {
+    const rawEntries = qs.map((q, i) => {
       const ans = answers[i];
-      if (ans === null) { skipped++; return { qid: q.id, ans: null, correct: q.correctAnswer, result: 'skipped' }; }
+      const pdfIndex = typeof q._pdfIndex === 'number' ? q._pdfIndex : i;
+      if (ans === null) {
+        skipped++;
+        return { pdfIndex, ans, detail: { qid: q.id, pdfIndex, section: q.section, ans: null, correct: q.correctAnswer, result: 'skipped' } };
+      }
       if (q.type === 'integer') {
         if (isNumericalMatch(ans, q.correctAnswer)) {
           score += 4; correct++;
-          return { qid: q.id, ans, correct: q.correctAnswer, result: 'correct' };
+          return { pdfIndex, ans, detail: { qid: q.id, pdfIndex, section: q.section, ans, correct: q.correctAnswer, result: 'correct' } };
         } else {
           wrongInt++;
-          return { qid: q.id, ans, correct: q.correctAnswer, result: 'wrong_int' };
+          return { pdfIndex, ans, detail: { qid: q.id, pdfIndex, section: q.section, ans, correct: q.correctAnswer, result: 'wrong_int' } };
         }
       } else {
         if (ans === q.correctAnswer) {
           score += 4; correct++;
-          return { qid: q.id, ans, correct: q.correctAnswer, result: 'correct' };
+          return { pdfIndex, ans, detail: { qid: q.id, pdfIndex, section: q.section, ans, correct: q.correctAnswer, result: 'correct' } };
         } else {
           score -= 1; wrong++;
-          return { qid: q.id, ans, correct: q.correctAnswer, result: 'wrong' };
+          return { pdfIndex, ans, detail: { qid: q.id, pdfIndex, section: q.section, ans, correct: q.correctAnswer, result: 'wrong' } };
         }
       }
     });
+    const orderedEntries = test.isRandomized
+      ? [...rawEntries].sort((a, b) => a.pdfIndex - b.pdfIndex)
+      : rawEntries;
     const result = {
       score, correct, wrong, wrongInt, skipped,
       maxMarks: test.maxMarks || qs.length * 4,
       chapterName: test.chapterName || null,
+      selectedChapters: test.selectedChapters || null,
+      isRandomized: Boolean(test.isRandomized),
       testName: test.name,
-      details, answers: [...answers], date: new Date().toISOString()
+      details: orderedEntries.map(e => e.detail),
+      answers: orderedEntries.map(e => e.ans),
+      date: new Date().toISOString()
     };
     saveResult(test.id, result, test.parentTestId || null);
     onSubmit(result);
-  }, [answers, qs, test.id, test.parentTestId, test.chapterName, test.name, test.maxMarks, onSubmit]);
+  }, [answers, qs, test.id, test.parentTestId, test.chapterName, test.selectedChapters, test.isRandomized, test.name, test.maxMarks, onSubmit]);
 
   submitRef.current = handleFinalSubmit;
 
@@ -1243,13 +1434,15 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
         </div>
       </div>
 
-      {/* Chapter / Section Navigation */}
-      <ChapterNav
-        sections={sections}
-        activeSection={activeSection}
-        statsBySection={statsBySection}
-        onJump={jumpToSection}
-      />
+      {/* Chapter / Section Navigation (hidden during randomized multi-chapter sessions) */}
+      {!test.isRandomized && (
+        <ChapterNav
+          sections={sections}
+          activeSection={activeSection}
+          statsBySection={statsBySection}
+          onJump={jumpToSection}
+        />
+      )}
 
       {/* Main content */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
@@ -1258,12 +1451,21 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
           <div key={currentIdx} className="fade-in" style={{ maxWidth: 920, margin: '0 auto' }}>
             {/* Q header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-              <div style={{
-                background: getSubjectBg(currentQ.section),
-                border: `1px solid ${getSubjectBorder(currentQ.section)}`,
-                borderRadius: 6, padding: '3px 10px', fontSize: '0.73rem', fontWeight: 600,
-                color: getSubjectColor(currentQ.section)
-              }}>{currentQ.section}</div>
+              {!test.isRandomized && (
+                <div style={{
+                  background: getSubjectBg(currentQ.section),
+                  border: `1px solid ${getSubjectBorder(currentQ.section)}`,
+                  borderRadius: 6, padding: '3px 10px', fontSize: '0.73rem', fontWeight: 600,
+                  color: getSubjectColor(currentQ.section)
+                }}>{currentQ.section}</div>
+              )}
+              {test.isRandomized && (
+                <div style={{
+                  fontSize: '0.72rem', color: 'var(--orange-text)',
+                  background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)',
+                  borderRadius: 6, padding: '3px 8px', fontWeight: 600
+                }}>Mixed Mode</div>
+              )}
               <div style={{
                 fontSize: '0.72rem', color: 'var(--text3)',
                 background: 'var(--bg3)', borderRadius: 6, padding: '3px 8px'
@@ -1286,7 +1488,7 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
               borderRadius: 12, padding: '18px 20px', marginBottom: 18
             }}>
               <div style={{ color: 'var(--text3)', fontSize: '0.7rem', marginBottom: 10, fontWeight: 600 }}>
-                Q{currentQ.id}{currentQ.questionImage ? ' · Click image to zoom' : ''}
+                Q{test.isRandomized ? currentIdx + 1 : currentQ.id}{currentQ.questionImage ? ' · Click image to zoom' : ''}
               </div>
               <QuestionBody q={currentQ} invertForLight={invertImgs} />
             </div>
@@ -1449,55 +1651,71 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
                 ))}
               </div>
 
-              {sections.length > 4 && (
-                <button onClick={() => setExpandAll(e => !e)} style={{
-                  width: '100%', padding: '6px 10px', marginBottom: 10, borderRadius: 6,
-                  background: 'var(--bg3)', border: '1px solid var(--border)',
-                  color: 'var(--text2)', fontSize: '0.72rem', fontWeight: 600
-                }}>
-                  {expandAll ? 'Collapse Inactive Chapters' : 'Expand All Chapters'}
-                </button>
-              )}
-
-              {sections.map((sec, sIdx) => {
-                const idxs = sectionIndices[sec] || [];
-                const isOpen = expandAll || sec === activeSection;
-                const st = statsBySection[sec] || { done: 0, total: 0 };
-                const col = getSubjectColor(sec);
-                return (
-                  <div key={sec} style={{ marginBottom: 10 }}>
-                    <button
-                      onClick={() => jumpToSection(sec)}
-                      style={{
-                        width: '100%', textAlign: 'left', padding: '6px 8px', borderRadius: 6,
-                        background: sec === activeSection ? 'var(--bg3)' : 'transparent',
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                        fontSize: '0.72rem', fontWeight: 700, color: col
-                      }}
+              {test.isRandomized ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '4px 2px' }}>
+                  {qs.map((_, globalIdx) => (
+                    <div
+                      key={globalIdx}
+                      style={bubbleStyle(states[globalIdx], globalIdx === currentIdx)}
+                      onClick={() => setCurrentIdx(globalIdx)}
                     >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {sections.length > 4 ? `${sIdx + 1}. ` : ''}{sec}
-                      </span>
-                      <span style={{ fontSize: '0.68rem', opacity: 0.85, flexShrink: 0, marginLeft: 6 }}>
-                        {st.done}/{st.total}
-                      </span>
+                      {globalIdx + 1}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  {sections.length > 4 && (
+                    <button onClick={() => setExpandAll(e => !e)} style={{
+                      width: '100%', padding: '6px 10px', marginBottom: 10, borderRadius: 6,
+                      background: 'var(--bg3)', border: '1px solid var(--border)',
+                      color: 'var(--text2)', fontSize: '0.72rem', fontWeight: 600
+                    }}>
+                      {expandAll ? 'Collapse Inactive Chapters' : 'Expand All Chapters'}
                     </button>
-                    {isOpen && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '8px 2px 4px' }}>
-                        {idxs.map(globalIdx => (
-                          <div
-                            key={globalIdx}
-                            style={bubbleStyle(states[globalIdx], globalIdx === currentIdx)}
-                            onClick={() => { setCurrentIdx(globalIdx); setActiveSection(sec); }}
-                          >
-                            {qs[globalIdx].id}
+                  )}
+
+                  {sections.map((sec, sIdx) => {
+                    const idxs = sectionIndices[sec] || [];
+                    const isOpen = expandAll || sec === activeSection;
+                    const st = statsBySection[sec] || { done: 0, total: 0 };
+                    const col = getSubjectColor(sec);
+                    return (
+                      <div key={sec} style={{ marginBottom: 10 }}>
+                        <button
+                          onClick={() => jumpToSection(sec)}
+                          style={{
+                            width: '100%', textAlign: 'left', padding: '6px 8px', borderRadius: 6,
+                            background: sec === activeSection ? 'var(--bg3)' : 'transparent',
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                            fontSize: '0.72rem', fontWeight: 700, color: col
+                          }}
+                        >
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {sections.length > 4 ? `${sIdx + 1}. ` : ''}{sec}
+                          </span>
+                          <span style={{ fontSize: '0.68rem', opacity: 0.85, flexShrink: 0, marginLeft: 6 }}>
+                            {st.done}/{st.total}
+                          </span>
+                        </button>
+                        {isOpen && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '8px 2px 4px' }}>
+                            {idxs.map(globalIdx => (
+                              <div
+                                key={globalIdx}
+                                style={bubbleStyle(states[globalIdx], globalIdx === currentIdx)}
+                                onClick={() => { setCurrentIdx(globalIdx); setActiveSection(sec); }}
+                              >
+                                {qs[globalIdx].id}
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </>
+              )}
             </div>
           </div>
         )}
@@ -1551,7 +1769,13 @@ function TestScreen({ test, duration: initDuration, dark, setDark, onSubmit }) {
 //  SCREEN: RESULTS
 // ═══════════════════════════════════════════════════════════════
 function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMode }) {
-  const qs = test.questions;
+  // Always display questions in original PDF order when the session was randomized
+  const qs = useMemo(() => {
+    if (test.isRandomized || result.isRandomized) {
+      return [...test.questions].sort((a, b) => (a._pdfIndex ?? 0) - (b._pdfIndex ?? 0));
+    }
+    return test.questions;
+  }, [test.questions, test.isRandomized, result.isRandomized]);
   const sections = useMemo(
     () => test.subjects && test.subjects.length ? test.subjects : [...new Set(qs.map(q => q.section))],
     [test.subjects, qs]
@@ -1566,6 +1790,7 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
 
   const filteredQs = useMemo(() => {
     return qs.map((q, idx) => ({ q, det: result.details[idx] })).filter(({ q, det }) => {
+      if (!det) return false;
       if (filterSection !== 'All' && q.section !== filterSection) return false;
       if (statusFilter === 'Correct' && det.result !== 'correct') return false;
       if (statusFilter === 'Wrong' && det.result !== 'wrong' && det.result !== 'wrong_int') return false;
@@ -1674,6 +1899,13 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
           <div style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--text)' }}>
             Question Analysis ({filteredQs.length})
+            {(test.isRandomized || result.isRandomized) && (
+              <span style={{
+                marginLeft: 8, fontSize: '0.72rem', fontWeight: 600,
+                color: 'var(--text3)', background: 'var(--bg3)', border: '1px solid var(--border)',
+                borderRadius: 6, padding: '2px 8px', verticalAlign: 'middle'
+              }}>Sorted in PDF order</span>
+            )}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {['All', 'Correct', 'Wrong', 'Skipped'].map(s => (
@@ -1704,7 +1936,7 @@ function ResultsScreen({ test, result, dark, setDark, onHome, onRetry, reviewMod
           const isCorrect = det.result === 'correct';
           const isWrong = det.result === 'wrong' || det.result === 'wrong_int';
           return (
-            <div key={q.id} className="fade-in" style={{
+            <div key={q._pdfIndex ?? `${q.section}-${q.id}`} className="fade-in" style={{
               background: 'var(--bg2)',
               border: `1px solid ${isCorrect ? 'var(--green)' : isWrong ? 'var(--red)' : 'var(--border)'}`,
               borderRadius: 12, marginBottom: 12, overflow: 'hidden'
@@ -1781,7 +2013,7 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
     [test.subjects, qs]
   );
 
-  const saved = useMemo(() => loadPracticeState(test.id), [test.id]);
+  const saved = useMemo(() => (test.isRandomized ? null : loadPracticeState(test.id)), [test.id, test.isRandomized]);
   const [currentIdx, setCurrentIdx] = useState(() => {
     const idx = saved?.lastIdx || 0;
     return idx >= 0 && idx < qs.length ? idx : 0;
@@ -1809,6 +2041,7 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
   }, [currentQ]);
 
   useEffect(() => {
+    if (test.isRandomized) return;
     savePracticeState(test.id, {
       lastIdx: currentIdx,
       attempted: Array.from(attempted),
@@ -1816,7 +2049,7 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
       intInputs,
       revealed: Array.from(revealed),
     });
-  }, [test.id, currentIdx, attempted, selectedOpts, intInputs, revealed]);
+  }, [test.id, test.isRandomized, currentIdx, attempted, selectedOpts, intInputs, revealed]);
 
   const goTo = useCallback((idx) => {
     if (idx < 0 || idx >= qs.length) return;
@@ -1853,55 +2086,57 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
 
   const computePracticeSummary = useCallback(() => {
     let score = 0, correct = 0, wrong = 0, wrongInt = 0, skipped = 0;
-    const answers = [];
-    const details = qs.map((q, i) => {
+    const rawEntries = qs.map((q, i) => {
+      const pdfIndex = typeof q._pdfIndex === 'number' ? q._pdfIndex : i;
       if (q.answerText) {
-        answers.push(null);
         skipped++;
-        return { ans: null, result: 'skipped' };
+        return { pdfIndex, ans: null, detail: { qid: q.id, pdfIndex, section: q.section, ans: null, result: 'skipped' } };
       }
       if (q.type === 'integer') {
         const raw = intInputs[i] ?? '';
         const trimmed = String(raw).trim();
         if (trimmed === '') {
-          answers.push(null);
           skipped++;
-          return { ans: null, result: 'skipped' };
+          return { pdfIndex, ans: null, detail: { qid: q.id, pdfIndex, section: q.section, ans: null, result: 'skipped' } };
         }
-        answers.push(trimmed);
         if (isNumericalMatch(trimmed, q.correctAnswer)) {
           score += 4;
           correct++;
-          return { ans: trimmed, result: 'correct' };
+          return { pdfIndex, ans: trimmed, detail: { qid: q.id, pdfIndex, section: q.section, ans: trimmed, result: 'correct' } };
         }
         wrongInt++;
-        return { ans: trimmed, result: 'wrong_int' };
+        return { pdfIndex, ans: trimmed, detail: { qid: q.id, pdfIndex, section: q.section, ans: trimmed, result: 'wrong_int' } };
       }
       const opt = selectedOpts[i] ?? null;
-      answers.push(opt);
       if (opt === null || typeof q.correctAnswer !== 'number') {
         skipped++;
-        return { ans: opt, result: 'skipped' };
+        return { pdfIndex, ans: opt, detail: { qid: q.id, pdfIndex, section: q.section, ans: opt, result: 'skipped' } };
       }
       if (opt === q.correctAnswer) {
         score += 4;
         correct++;
-        return { ans: opt, result: 'correct' };
+        return { pdfIndex, ans: opt, detail: { qid: q.id, pdfIndex, section: q.section, ans: opt, result: 'correct' } };
       }
       score -= 1;
       wrong++;
-      return { ans: opt, result: 'wrong' };
+      return { pdfIndex, ans: opt, detail: { qid: q.id, pdfIndex, section: q.section, ans: opt, result: 'wrong' } };
     });
+    const orderedEntries = test.isRandomized
+      ? [...rawEntries].sort((a, b) => a.pdfIndex - b.pdfIndex)
+      : rawEntries;
     return {
       score, correct, wrong, wrongInt, skipped,
       maxMarks: test.maxMarks || qs.length * 4,
-      details, answers,
+      details: orderedEntries.map(e => e.detail),
+      answers: orderedEntries.map(e => e.ans),
       mode: 'practice',
       chapterName: test.chapterName || null,
+      selectedChapters: test.selectedChapters || null,
+      isRandomized: Boolean(test.isRandomized),
       testName: test.name,
       date: new Date().toISOString()
     };
-  }, [qs, intInputs, selectedOpts, test.maxMarks, test.chapterName, test.name]);
+  }, [qs, intInputs, selectedOpts, test.maxMarks, test.chapterName, test.selectedChapters, test.isRandomized, test.name]);
 
   const practiceStats = useMemo(() => {
     let correct = 0, wrong = 0, wrongInt = 0, answered = 0;
@@ -2035,13 +2270,15 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
         <div style={{ height: '100%', width: `${pct}%`, background: 'var(--accent)', transition: 'width 0.3s' }} />
       </div>
 
-      {/* Chapter nav */}
-      <ChapterNav
-        sections={sections}
-        activeSection={activeSection}
-        statsBySection={statsBySection}
-        onJump={jumpToSection}
-      />
+      {/* Chapter nav (hidden during randomized multi-chapter sessions) */}
+      {!test.isRandomized && (
+        <ChapterNav
+          sections={sections}
+          activeSection={activeSection}
+          statsBySection={statsBySection}
+          onJump={jumpToSection}
+        />
+      )}
 
       {/* Main layout */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', position: 'relative' }}>
@@ -2049,12 +2286,21 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
           <div key={currentIdx} className="fade-in" style={{ maxWidth: 920, margin: '0 auto' }}>
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, flexWrap: 'wrap' }}>
-              <div style={{
-                background: getSubjectBg(currentQ.section),
-                border: `1px solid ${getSubjectBorder(currentQ.section)}`,
-                borderRadius: 6, padding: '3px 10px', fontSize: '0.73rem', fontWeight: 600,
-                color: getSubjectColor(currentQ.section)
-              }}>{currentQ.section}</div>
+              {!test.isRandomized && (
+                <div style={{
+                  background: getSubjectBg(currentQ.section),
+                  border: `1px solid ${getSubjectBorder(currentQ.section)}`,
+                  borderRadius: 6, padding: '3px 10px', fontSize: '0.73rem', fontWeight: 600,
+                  color: getSubjectColor(currentQ.section)
+                }}>{currentQ.section}</div>
+              )}
+              {test.isRandomized && (
+                <div style={{
+                  fontSize: '0.72rem', color: 'var(--orange-text)',
+                  background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)',
+                  borderRadius: 6, padding: '3px 8px', fontWeight: 600
+                }}>Mixed Mode</div>
+              )}
               <div style={{ fontSize: '0.72rem', color: 'var(--text3)', background: 'var(--bg3)', borderRadius: 6, padding: '3px 8px' }}>
                 {currentQ.type === 'integer' ? 'Numerical Type' : 'Single Correct'}
               </div>
@@ -2073,7 +2319,7 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
             {/* Question Card */}
             <div style={{ background: 'var(--bg2)', border: '1px solid var(--border)', borderRadius: 12, padding: '18px 20px', marginBottom: 18 }}>
               <div style={{ color: 'var(--text3)', fontSize: '0.7rem', marginBottom: 10, fontWeight: 600 }}>
-                Q{currentQ.id}{currentQ.questionImage ? ' · Click image to zoom' : ''}
+                Q{test.isRandomized ? currentIdx + 1 : currentQ.id}{currentQ.questionImage ? ' · Click image to zoom' : ''}
               </div>
               <QuestionBody q={currentQ} invertForLight={invertImgs} />
             </div>
@@ -2244,86 +2490,132 @@ function PracticeScreen({ test, dark, setDark, onBack, onSubmit }) {
                 <div style={{ fontSize: '0.7rem', color: 'var(--text3)' }}>Attempted ({pct}%)</div>
               </div>
 
-              {sections.length > 4 && (
-                <button onClick={() => setExpandAll(e => !e)} style={{
-                  width: '100%', padding: '6px 10px', marginBottom: 10, borderRadius: 6,
-                  background: 'var(--bg3)', border: '1px solid var(--border)',
-                  color: 'var(--text2)', fontSize: '0.72rem', fontWeight: 600
-                }}>
-                  {expandAll ? 'Collapse Inactive Chapters' : 'Expand All Chapters'}
-                </button>
-              )}
-
-              {sections.map((sec, sIdx) => {
-                const idxs = sectionIndices[sec] || [];
-                const isOpen = expandAll || sec === activeSection;
-                const st = statsBySection[sec] || { done: 0, total: 0 };
-                const col = getSubjectColor(sec);
-                return (
-                  <div key={sec} style={{ marginBottom: 10 }}>
-                    <button
-                      onClick={() => jumpToSection(sec)}
-                      style={{
-                        width: '100%', textAlign: 'left', padding: '6px 8px', borderRadius: 6,
-                        background: sec === activeSection ? 'var(--bg3)' : 'transparent',
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                        fontSize: '0.72rem', fontWeight: 700, color: col
-                      }}
-                    >
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {sections.length > 4 ? `${sIdx + 1}. ` : ''}{sec}
-                      </span>
-                      <span style={{ fontSize: '0.68rem', opacity: 0.85, flexShrink: 0, marginLeft: 6 }}>
-                        {st.done}/{st.total}
-                      </span>
-                    </button>
-                    {isOpen && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '8px 2px 4px' }}>
-                        {idxs.map(globalIdx => {
-                          const isAttempted = attempted.has(globalIdx);
-                          const isRev = revealed.has(globalIdx);
-                          const isCurrent = globalIdx === currentIdx;
-                          const pq = qs[globalIdx];
-                          const selOpt = selectedOpts[globalIdx] ?? null;
-                          const rawInt = String(intInputs[globalIdx] ?? '').trim();
-                          const hasAns = selOpt !== null || rawInt !== '';
-                          let bg = 'var(--grey)';
-                          let fg = '#fff';
-                          if (isRev) {
-                            if (pq.type === 'integer' && rawInt !== '') {
-                              bg = isNumericalMatch(rawInt, pq.correctAnswer) ? 'var(--green)' : 'var(--red)';
-                            } else if (typeof pq.correctAnswer === 'number' && pq.type !== 'integer' && selOpt !== null) {
-                              bg = selOpt === pq.correctAnswer ? 'var(--green)' : 'var(--red)';
-                            } else {
-                              bg = 'var(--green)';
-                            }
-                          } else if (hasAns || isAttempted) {
-                            bg = 'var(--btn-primary)';
-                            fg = 'var(--btn-primary-text)';
-                          }
-                          return (
-                            <div
-                              key={globalIdx}
-                              style={{
-                                width: 34, height: 34, borderRadius: '50%',
-                                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer',
-                                background: bg,
-                                color: fg,
-                                outline: isCurrent ? '3px solid var(--accent2)' : 'none',
-                                transition: 'all 0.12s', flexShrink: 0
-                              }}
-                              onClick={() => goTo(globalIdx)}
-                            >
-                              {qs[globalIdx].id}
-                            </div>
-                          );
-                        })}
+              {test.isRandomized ? (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '4px 2px' }}>
+                  {qs.map((pq, globalIdx) => {
+                    const isAttempted = attempted.has(globalIdx);
+                    const isRev = revealed.has(globalIdx);
+                    const isCurrent = globalIdx === currentIdx;
+                    const selOpt = selectedOpts[globalIdx] ?? null;
+                    const rawInt = String(intInputs[globalIdx] ?? '').trim();
+                    const hasAns = selOpt !== null || rawInt !== '';
+                    let bg = 'var(--grey)';
+                    let fg = '#fff';
+                    if (isRev) {
+                      if (pq.type === 'integer' && rawInt !== '') {
+                        bg = isNumericalMatch(rawInt, pq.correctAnswer) ? 'var(--green)' : 'var(--red)';
+                      } else if (typeof pq.correctAnswer === 'number' && pq.type !== 'integer' && selOpt !== null) {
+                        bg = selOpt === pq.correctAnswer ? 'var(--green)' : 'var(--red)';
+                      } else {
+                        bg = 'var(--green)';
+                      }
+                    } else if (hasAns || isAttempted) {
+                      bg = 'var(--btn-primary)';
+                      fg = 'var(--btn-primary-text)';
+                    }
+                    return (
+                      <div
+                        key={globalIdx}
+                        style={{
+                          width: 34, height: 34, borderRadius: '50%',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer',
+                          background: bg,
+                          color: fg,
+                          outline: isCurrent ? '3px solid var(--accent2)' : 'none',
+                          transition: 'all 0.12s', flexShrink: 0
+                        }}
+                        onClick={() => goTo(globalIdx)}
+                      >
+                        {globalIdx + 1}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </div>
+              ) : (
+                <>
+                  {sections.length > 4 && (
+                    <button onClick={() => setExpandAll(e => !e)} style={{
+                      width: '100%', padding: '6px 10px', marginBottom: 10, borderRadius: 6,
+                      background: 'var(--bg3)', border: '1px solid var(--border)',
+                      color: 'var(--text2)', fontSize: '0.72rem', fontWeight: 600
+                    }}>
+                      {expandAll ? 'Collapse Inactive Chapters' : 'Expand All Chapters'}
+                    </button>
+                  )}
+
+                  {sections.map((sec, sIdx) => {
+                    const idxs = sectionIndices[sec] || [];
+                    const isOpen = expandAll || sec === activeSection;
+                    const st = statsBySection[sec] || { done: 0, total: 0 };
+                    const col = getSubjectColor(sec);
+                    return (
+                      <div key={sec} style={{ marginBottom: 10 }}>
+                        <button
+                          onClick={() => jumpToSection(sec)}
+                          style={{
+                            width: '100%', textAlign: 'left', padding: '6px 8px', borderRadius: 6,
+                            background: sec === activeSection ? 'var(--bg3)' : 'transparent',
+                            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                            fontSize: '0.72rem', fontWeight: 700, color: col
+                          }}
+                        >
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {sections.length > 4 ? `${sIdx + 1}. ` : ''}{sec}
+                          </span>
+                          <span style={{ fontSize: '0.68rem', opacity: 0.85, flexShrink: 0, marginLeft: 6 }}>
+                            {st.done}/{st.total}
+                          </span>
+                        </button>
+                        {isOpen && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, padding: '8px 2px 4px' }}>
+                            {idxs.map(globalIdx => {
+                              const isAttempted = attempted.has(globalIdx);
+                              const isRev = revealed.has(globalIdx);
+                              const isCurrent = globalIdx === currentIdx;
+                              const pq = qs[globalIdx];
+                              const selOpt = selectedOpts[globalIdx] ?? null;
+                              const rawInt = String(intInputs[globalIdx] ?? '').trim();
+                              const hasAns = selOpt !== null || rawInt !== '';
+                              let bg = 'var(--grey)';
+                              let fg = '#fff';
+                              if (isRev) {
+                                if (pq.type === 'integer' && rawInt !== '') {
+                                  bg = isNumericalMatch(rawInt, pq.correctAnswer) ? 'var(--green)' : 'var(--red)';
+                                } else if (typeof pq.correctAnswer === 'number' && pq.type !== 'integer' && selOpt !== null) {
+                                  bg = selOpt === pq.correctAnswer ? 'var(--green)' : 'var(--red)';
+                                } else {
+                                  bg = 'var(--green)';
+                                }
+                              } else if (hasAns || isAttempted) {
+                                bg = 'var(--btn-primary)';
+                                fg = 'var(--btn-primary-text)';
+                              }
+                              return (
+                                <div
+                                  key={globalIdx}
+                                  style={{
+                                    width: 34, height: 34, borderRadius: '50%',
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    fontSize: '0.73rem', fontWeight: 600, cursor: 'pointer',
+                                    background: bg,
+                                    color: fg,
+                                    outline: isCurrent ? '3px solid var(--accent2)' : 'none',
+                                    transition: 'all 0.12s', flexShrink: 0
+                                  }}
+                                  onClick={() => goTo(globalIdx)}
+                                >
+                                  {qs[globalIdx].id}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
             </div>
           </div>
         )}
@@ -2425,7 +2717,7 @@ export default function App() {
   const handleSelectTest = (test) => {
     setSelectedTest(test);
     setActiveTest(test);
-    if (test.mode === 'practice' && !test.supportsChapterFilter) {
+    if (test.mode === 'practice' && !hasMultiChapters(test)) {
       setScreen('practice');
     } else {
       setScreen('instructions');
@@ -2441,7 +2733,27 @@ export default function App() {
           onSelect={handleSelectTest}
           onReviewAttempt={(test, attempt) => {
             let scoped = test;
-            if (attempt.chapterName) {
+            if (Array.isArray(attempt.selectedChapters) && attempt.selectedChapters.length > 0) {
+              const allowed = new Set(attempt.selectedChapters);
+              const chQs = test.questions
+                .map((q, idx) => ({ ...q, _pdfIndex: idx }))
+                .filter(q => allowed.has(q.section));
+              if (chQs.length > 0) {
+                scoped = {
+                  ...test,
+                  id: attempt.scopedTestId || `${test.id}__${makeChapterComboKey(attempt.selectedChapters)}`,
+                  parentTestId: test.id,
+                  chapterName: attempt.chapterName,
+                  selectedChapters: attempt.selectedChapters,
+                  isRandomized: Boolean(attempt.isRandomized),
+                  name: attempt.testName || `${test.subject} — ${attempt.chapterName}`,
+                  subjects: attempt.selectedChapters,
+                  totalQuestions: chQs.length,
+                  maxMarks: attempt.maxMarks || chQs.length * 4,
+                  questions: chQs,
+                };
+              }
+            } else if (attempt.chapterName) {
               const chQs = test.questions.filter(q => q.section === attempt.chapterName);
               if (chQs.length > 0) {
                 scoped = {
